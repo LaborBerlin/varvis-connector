@@ -71,6 +71,8 @@ jobs:
         uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           python-version: ${{ matrix.python-version }}
+          # pr runs skip the 3.12 install (coverage-badge covers it), leaving no uv cache to save
+          ignore-nothing-to-cache: true
 
       - name: Install dependencies
         # skip this for the main Python version on a PR, because tests will run anyway when generating
