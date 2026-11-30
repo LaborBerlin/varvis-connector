@@ -24,7 +24,7 @@ Global Options
 These options apply to all commands:
 
 * ``--api-url URL``: The base URL for the Varvis API. If not provided, the value from the ``VARVIS_URL`` environment variable will be used.
-* ``--username USERNAME``: The username for Varvis authentication. If not provided, the value from the ``VARVIS_USER`` environment variable will be used.
+* ``--username USERNAME``: The username for Varvis authentication. If not provided, the value from the ``VARVIS_USER`` environment variable will be used. Since varvis 2.12.0, this must be a dedicated API user (see :ref:`API users <api_user>`).
 * ``--password PASSWORD``: The password for Varvis authentication. If not provided, the value from the ``VARVIS_PASSWORD`` environment variable will be used. If neither the option nor the environment variable is set, the program will prompt for the password. **Warning:** Passing a password as a command-line option may expose it in process listings and shell history. The CLI displays a warning when this option is used; prefer ``VARVIS_PASSWORD`` or the interactive prompt.
 * ``--https-proxy PROXY``: HTTPS proxy to use for all communication with the API. If not provided, the value from the ``HTTPS_PROXY`` environment variable will be used.
 * ``--ssl-verify {0,1}``: Whether to verify SSL certificates. If not provided, the value from the ``VARVIS_SSL_VERIFY`` environment variable will be used. Default is 1 (verify).
@@ -99,6 +99,8 @@ get-snv-annotations
 ~~~~~~~~~~~~~~~~~~~
 
 Retrieves the SNV annotations for given analysis IDs. Generates JSON that maps analysis IDs to SNV annotation data. If an error occurs while retrieving data for a specific analysis ID, this analysis will be skipped, but data retrieval for the other IDs will continue. If retrieving data fails for all analysis IDs, the program will exit with an error description.
+
+Since varvis 2.12.0, a variant overlapping several genes is returned as one row (or JSONL record with ``--stream``) per gene, each with the gene-specific annotations. Scripts that expect one row per variant need to be adapted.
 
 **Usage:**
 

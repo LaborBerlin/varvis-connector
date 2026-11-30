@@ -413,7 +413,11 @@ class VarvisClient:
 
     @classmethod
     def from_env(cls) -> "VarvisClient":
-        """Create a client using authentication, timeout, retry, and download settings from the environment."""
+        """
+        Create a client using authentication, timeout, retry, and download settings from the environment.
+
+        Since varvis 2.12.0, ``VARVIS_USER`` must name a dedicated API user; personal accounts fail to log in.
+        """
         # read credentials and convert optional environment settings to their constructor types
         url, username, password = [os.getenv("VARVIS_" + s, "") for s in ("URL", "USER", "PASSWORD")]
 
@@ -637,6 +641,9 @@ class VarvisClient:
         to the appropriate endpoint of the API to fetch the annotation data associated
         with the analysis.
 
+        Since varvis 2.12.0, a variant overlapping several genes is returned as one row per gene, each with the
+        gene-specific annotations, instead of one row per variant.
+
         :param analysis_id: The unique identifier of the analysis for which SNV
             annotations are being retrieved.
         :param virtual_panel_id: Optional virtual panel ID to restrict the results to on the server (varvis 2.12.0+).
@@ -776,20 +783,20 @@ class VarvisClient:
         Recommended parameter combinations:
 
         - For raw rows without filters, leave both `allow_buffering=False` and
-          `stream_to_tempfile=False`. Rows arrive during the transfer with low memory overhead
-          and no temporary-file I/O.
+            `stream_to_tempfile=False`. Rows arrive during the transfer with low memory overhead
+            and no temporary-file I/O.
         - For dictionaries or filters with a known `header`, also leave both flags False.
-          This streams immediately with low memory overhead. Fetching the header separately
-          with `get_snv_annotation_header()` requires an additional request and can transfer
-          nearly the entire payload before finding the trailing header.
+            This streams immediately with low memory overhead. Fetching the header separately
+            with `get_snv_annotation_header()` requires an additional request and can transfer
+            nearly the entire payload before finding the trailing header.
         - For dictionaries or filters without a known header on large analyses, use
-          `stream_to_tempfile=True` and `allow_buffering=False`. This uses one response and
-          keeps row memory bounded, but requires storage for the full response, extra file
-          reads and writes, and completion of the transfer and header scan before the first row.
+            `stream_to_tempfile=True` and `allow_buffering=False`. This uses one response and
+            keeps row memory bounded, but requires storage for the full response, extra file
+            reads and writes, and completion of the transfer and header scan before the first row.
         - For smaller responses that fit comfortably in RAM, use `allow_buffering=True` and
-          `stream_to_tempfile=False` without a header. This avoids temporary-file I/O and uses
-          one response, but retains every row in memory and delays all output until the header
-          is parsed. Filtering does not reduce the memory needed for these buffered rows.
+            `stream_to_tempfile=False` without a header. This avoids temporary-file I/O and uses
+            one response, but retains every row in memory and delays all output until the header
+            is parsed. Filtering does not reduce the memory needed for these buffered rows.
 
         Setting both flags True is supported but provides no advantage over temporary-file
         mode alone: the cached header takes precedence and no row buffering occurs. Likewise,
@@ -816,6 +823,8 @@ class VarvisClient:
             format ``<chromosome>:<start>-<end>`` with 1-based inclusive positions. Cannot be combined with a
             virtual panel other than the "all genes" panel (ID 1). Unlike ``target_coordinates``, this reduces
             the transferred payload. Older varvis versions silently ignore both filters and return all rows.
+            Since varvis 2.12.0, a variant overlapping several genes yields one row per gene, so a coordinate can
+            match several rows.
         :param chunk_size: Read chunk size in bytes for the HTTP stream and cached rows. Defaults to 64 KiB.
         :param allow_buffering: If True without a supplied or cached header, buffers all raw rows in memory
             until the trailing header is parsed, then yields filtered lists or dictionaries. Avoids
@@ -1127,7 +1136,8 @@ class VarvisClient:
         :raises ValueError: If `analysis_ids` is neither an integer nor a non-empty list of integers, or if regions
             are combined with a virtual panel or a region is malformed.
         :raises requests.HTTPError: For errors occurring during the API request if they are unrelated to 422 status codes.
-        :raises VarvisError: If the API response indicates an invalid analysis ID.
+        :raises VarvisError: If the API response indicates an invalid analysis ID, or an unknown person LIMS-ID or
+            virtual panel ID.
         """
         analysis_ids = [analysis_ids] if isinstance(analysis_ids, int) else analysis_ids
 
@@ -1147,7 +1157,7 @@ class VarvisClient:
             "GET",
             f"results/{_url_param(person_lims_id)}/cnv?{query_params}",
             handle_http_errors={
-                404: "Person with given LIMS-ID was not found.",
+                404: "Person with given LIMS-ID or virtual panel was not found.",
                 422: "Analysis ID is not associated with a CNV analysis or is not valid for the specified person LIMS-ID.",
             },
         )

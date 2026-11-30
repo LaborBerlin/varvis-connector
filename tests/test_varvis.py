@@ -655,7 +655,7 @@ def test_iter_snv_annotations_multiple_filter_targets(playground_snv_analysis, f
             "notexistent",
             [1],
             1,
-            "Person with given LIMS-ID was not found",
+            "Person with given LIMS-ID or virtual panel was not found",
             False,
         ),
         (

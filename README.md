@@ -69,7 +69,7 @@ The full documentation for this project is available at
 It covers:
 
 - Requirements and installation
-- Configuration and environment variables
+- Configuration and environment variables (varvis 2.12.0 and later require a dedicated API user)
 - Usage guide for the CLI and the Python package
 - Python package API documentation
 - Development guide
