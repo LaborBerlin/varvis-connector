@@ -396,6 +396,7 @@ class CoverageData(BaseModel):
     regionName: str
     sourceId: str
     analysisId: int
+    # removed in varvis 2.12.0; kept for older instances and always None from then on
     laneQuality: str | None = None
     gene: str | None = None
     transcript: str | None = None

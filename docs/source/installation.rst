@@ -31,6 +31,12 @@ API URL and login credentials can be set as environment variables. It's recommen
     VARVIS_USER=<USER>
     VARVIS_PASSWORD=<PASSWORD>
 
+.. _api_user:
+
+Since varvis 2.12.0, the API only accepts dedicated API users, i.e. user accounts with *Api User* set to *Yes* in the
+varvis user account management. Logging in with a personal account fails with
+``Login failed (CSRF token not found in login response)``.
+
 The following environment variables are optional:
 
 - ``HTTPS_PROXY``: Sets a proxy for all communication with the API.

@@ -384,7 +384,11 @@ class VarvisClient:
 
     @classmethod
     def from_env(cls) -> "VarvisClient":
-        """Create a client using authentication, timeout, retry, and download settings from the environment."""
+        """
+        Create a client using authentication, timeout, retry, and download settings from the environment.
+
+        Since varvis 2.12.0, ``VARVIS_USER`` must name a dedicated API user; personal accounts fail to log in.
+        """
         # read credentials and convert optional environment settings to their constructor types
         url, username, password = [os.getenv("VARVIS_" + s, "") for s in ("URL", "USER", "PASSWORD")]
 
@@ -590,6 +594,9 @@ class VarvisClient:
         to the appropriate endpoint of the API to fetch the annotation data associated
         with the analysis.
 
+        Since varvis 2.12.0, a variant overlapping several genes is returned as one row per gene, each with the
+        gene-specific annotations, instead of one row per variant.
+
         :param analysis_id: The unique identifier of the analysis for which SNV
             annotations are being retrieved.
         :return: An object of `SnvAnnotationData` containing the SNV annotations
@@ -738,6 +745,8 @@ class VarvisClient:
         :param target_coordinates: Optional (chromosome, 1-based position) tuples to retain using local
             filtering. Chromosomes may include a chr prefix. Coordinate cells may be scalars or
             arrays whose first value is the chromosome or position. Both filters must match when supplied together.
+            Since varvis 2.12.0, a variant overlapping several genes yields one row per gene, so a coordinate can
+            match several rows.
         :param chunk_size: Read chunk size in bytes for the HTTP stream and cached rows. Defaults to 64 KiB.
         :param allow_buffering: If True without a supplied or cached header, buffers all raw rows in memory
             until the trailing header is parsed, then yields filtered lists or dictionaries. Avoids
@@ -1037,7 +1046,8 @@ class VarvisClient:
         :return: An instance of CnvTargetResults containing the parsed CNV target results data.
         :raises ValueError: If `analysis_ids` is neither an integer nor a non-empty list of integers.
         :raises requests.HTTPError: For errors occurring during the API request if they are unrelated to 422 status codes.
-        :raises VarvisError: If the API response indicates an invalid analysis ID.
+        :raises VarvisError: If the API response indicates an invalid analysis ID, or an unknown person LIMS-ID or
+            virtual panel ID.
         """
         analysis_ids = [analysis_ids] if isinstance(analysis_ids, int) else analysis_ids
 
@@ -1058,7 +1068,7 @@ class VarvisClient:
             "GET",
             f"results/{_url_param(person_lims_id)}/cnv?{query_params}",
             handle_http_errors={
-                404: "Person with given LIMS-ID was not found.",
+                404: "Person with given LIMS-ID or virtual panel was not found.",
                 422: "Analysis ID is not associated with a CNV analysis or is not valid for the specified person LIMS-ID.",
             },
         )

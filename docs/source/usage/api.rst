@@ -42,7 +42,7 @@ Alternatively, you can initialize the client using environment variables:
 This requires the following environment variables to be set:
 
 * ``VARVIS_URL``: The base URL for the Varvis API
-* ``VARVIS_USER``: Your Varvis username
+* ``VARVIS_USER``: Your Varvis username (a dedicated API user since varvis 2.12.0, see :ref:`API users <api_user>`)
 * ``VARVIS_PASSWORD``: Your Varvis password
 
 See the :doc:`../installation` section for all environment variables that can be set.

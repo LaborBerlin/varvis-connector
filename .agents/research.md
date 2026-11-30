@@ -313,6 +313,7 @@ That consistency makes the library easy to extend.
 The client can be fully initialized from environment variables:
 
 - required: `VARVIS_URL`, `VARVIS_USER`, `VARVIS_PASSWORD`
+- since varvis 2.12.0, `VARVIS_USER` must be a dedicated API user (*Api User* = *Yes* in varvis user management); personal accounts fail with the usual missing-CSRF login error
 - optional: `HTTPS_PROXY`, `VARVIS_SSL_VERIFY`, `VARVIS_CONNECTION_TIMEOUT`, `VARVIS_CONNECT_TIMEOUT`, `VARVIS_READ_TIMEOUT`, `VARVIS_BACKOFF_FACTOR_SECONDS`, `VARVIS_DOWNLOAD_BACKOFF_FACTOR_SECONDS`, `VARVIS_BACKOFF_MAX_TRIES`
 
 Download settings include `VARVIS_DOWNLOAD_CHUNK_SIZE`, `VARVIS_DOWNLOAD_POOL_SIZE`,
@@ -361,6 +362,7 @@ To handle large payloads efficiently:
 
 - `iter_snv_annotations()` streams the HTTP response body in chunks (64 KB) using a low-overhead, single-pass streaming JSON decoder (`_snv_stream_parser.py`) without external parser dependencies.
 - **Payload layout:** Varvis API serializes the variant data table before the column header in the JSON object (`{"data": [[...]], "header": [...]}`).
+- **Row granularity:** since varvis 2.12.0, a variant overlapping several genes is returned as one row per gene, so coordinate filters can match several rows per variant.
 - **Streaming modes:**
   - `as_dict=False` (default): Yields each variant as a raw `list[Any]` immediately over the wire in constant memory (< 2 MB peak RSS).
   - `as_dict=True` with `header`: Resolves column names dynamically and yields variants as `dict[str, Any]` in constant memory (< 2 MB peak RSS).
