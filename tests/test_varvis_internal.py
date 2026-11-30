@@ -15,8 +15,10 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 """
 
 import logging
+import re
 import threading
 from concurrent.futures import Future, ThreadPoolExecutor
+from urllib.parse import urlsplit
 from unittest import mock
 
 import pytest
@@ -25,6 +27,7 @@ import requests
 from varvis_connector import VarvisClient
 from varvis_connector.errors import VarvisError, VarvisTimeoutError, VarvisTransportError
 from varvis_connector._log import default_logger
+from varvis_connector._varvis_client import _result_filter_params
 
 from ._common import (
     MOCK_URL,
@@ -940,3 +943,58 @@ def test_send_request_handles_forced_logout(varvis_mockapi_with_login, varvis_wi
             match=f"Failed to reauthenticate with Varvis API after {varvis_with_dbg_log.backoff_max_tries} attempts",
         ):
             varvis_with_dbg_log._send_request("GET", "test")
+
+
+@pytest.mark.parametrize(
+    "virtual_panel_id, regions, expected",
+    [
+        (None, None, []),
+        (7, None, ["virtualPanelId=7"]),
+        (0, None, ["virtualPanelId=0"]),
+        (7, [], ["virtualPanelId=7"]),
+        (None, ["chr5:140175700-140175800", "7:100-200"], ["region=chr5:140175700-140175800", "region=7:100-200"]),
+        (1, ["X:1-1"], ["region=X:1-1"]),
+    ],
+)
+def test_result_filter_params(virtual_panel_id, regions, expected):
+    """Send either a virtual panel or regions, dropping the non-filtering "all genes" panel for regions."""
+    assert _result_filter_params(virtual_panel_id, regions) == expected
+
+
+@pytest.mark.parametrize(
+    "virtual_panel_id, regions, match",
+    [
+        (7, ["chr1:1-2"], "Only one of"),
+        (None, ["chr1:0-2"], "Invalid region"),
+        (None, ["chr1:5-1"], "Invalid region"),
+        (None, ["chr1-1-2"], "Invalid region"),
+        (None, [" chr1:1-2"], "Invalid region"),
+        (None, ["chr1:1-2&virtualPanelId=3"], "Invalid region"),
+        (None, ["chr1:\u0661-\u0662"], "Invalid region"),
+    ],
+)
+def test_result_filter_params_invalid(virtual_panel_id, regions, match):
+    """Reject filter combinations and regions that varvis would answer with 400."""
+    with pytest.raises(ValueError, match=match):
+        _result_filter_params(virtual_panel_id, regions)
+
+
+@pytest.mark.parametrize(
+    "call, expected_query",
+    [
+        (lambda v: v.get_snv_annotations(5), ""),
+        (lambda v: v.get_snv_annotations(5, regions=["chr1:1-2", "2:3-4"]), "region=chr1:1-2&region=2:3-4"),
+        (lambda v: list(v.iter_snv_annotations(5, virtual_panel_id=7)), "virtualPanelId=7"),
+        (lambda v: v.get_cnv_target_results("L1", 5), "analysisIds=5&virtualPanelId=1"),
+        (lambda v: v.get_cnv_target_results("L1", 5, regions=["chr1:1-2"]), "analysisIds=5&region=chr1:1-2"),
+    ],
+)
+def test_result_filters_reach_the_server(varvis_mockapi_with_login, varvis_with_dbg_log, call, expected_query):
+    """Forward server filters as query parameters and propagate HTTP 404 responses."""
+    # inspect outgoing queries without constructing endpoint-specific result payloads
+    varvis_mockapi_with_login.get(re.compile(r".*/(annotations|cnv)\b.*"), status_code=404)
+
+    with pytest.raises(VarvisError, match=r"HTTP status code 404\."):
+        call(varvis_with_dbg_log)
+
+    assert urlsplit(varvis_mockapi_with_login.last_request.url).query == expected_query

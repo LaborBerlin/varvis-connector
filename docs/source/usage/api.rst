@@ -189,6 +189,20 @@ or let buffering or temporary-file mode discover them. Coordinate arrays use the
 chromosome and position values. Filtering preserves the original values in yielded rows.
 Filters run locally and do not reduce the downloaded response size.
 
+Since varvis 2.12.0, ``virtual_panel_id`` or ``regions`` restrict the rows on the server instead, which
+reduces the downloaded response size. Both are available for :meth:`~varvis_connector.VarvisClient.get_snv_annotations`
+and :meth:`~varvis_connector.VarvisClient.iter_snv_annotations`; ``regions`` is also available for
+:meth:`~varvis_connector.VarvisClient.get_cnv_target_results`. Regions use the format ``<chromosome>:<start>-<end>``
+with 1-based inclusive positions and cannot be combined with a virtual panel. Older varvis versions silently
+ignore these filters: the annotation methods then return all rows, and ``get_cnv_target_results`` applies the
+virtual panel last selected for the person instead, which can return no rows:
+
+.. code-block:: python
+
+    # only download variants in two regions
+    for variant in client.iter_snv_annotations(37813, regions=["chr7:140719327-140924929", "chr12:25205246-25250936"]):
+        print(variant)
+
 If you stop iteration early, explicitly close the generator to release the HTTP response
 and temporary file promptly. ``contextlib.closing`` handles this even when the loop exits early:
 
