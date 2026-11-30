@@ -334,7 +334,8 @@ class _GetSnvAnnotations(_AutoLoginCmdBase):
         filters.add_argument(
             "--virtual-panel-id",
             type=int,
-            help="Optional ID of a virtual panel to restrict the variants to (varvis 2.12.0+).",
+            help="Optional ID of a virtual panel to restrict the variants to (varvis 2.12.0+; older versions ignore "
+            "it and return all variants).",
         )
         filters.add_argument(
             "--region",
@@ -343,7 +344,8 @@ class _GetSnvAnnotations(_AutoLoginCmdBase):
             dest="regions",
             metavar="CHR:START-END",
             help="Restrict the variants to a genomic region with 1-based inclusive positions, e.g. "
-            "chr5:140175700-140175800 (varvis 2.12.0+). Can be given several times.",
+            "chr5:140175700-140175800 (varvis 2.12.0+; older versions ignore it and return all variants). Can be given "
+            "several times.",
         )
         cls._set_arguments_for_fileoutput(argparser)
 
@@ -444,7 +446,8 @@ class _GetCnvTargetResults(_AutoLoginCmdBase):
             dest="regions",
             metavar="CHR:START-END",
             help="Restrict the CNV target data to a genomic region with 1-based inclusive positions, e.g. "
-            "chr5:140175700-140175800 (varvis 2.12.0+). Can be given several times. Replaces the virtual panel.",
+            "chr5:140175700-140175800 (varvis 2.12.0+). Can be given several times. Replaces the virtual panel. Older "
+            "varvis versions ignore it and apply the virtual panel last selected for the person instead.",
         )
         filters.add_argument(
             "--virtual-panel-id",

@@ -193,7 +193,9 @@ Since varvis 2.12.0, ``virtual_panel_id`` or ``regions`` restrict the rows on th
 reduces the downloaded response size. Both are available for :meth:`~varvis_connector.VarvisClient.get_snv_annotations`
 and :meth:`~varvis_connector.VarvisClient.iter_snv_annotations`; ``regions`` is also available for
 :meth:`~varvis_connector.VarvisClient.get_cnv_target_results`. Regions use the format ``<chromosome>:<start>-<end>``
-with 1-based inclusive positions and cannot be combined with a virtual panel:
+with 1-based inclusive positions and cannot be combined with a virtual panel. Older varvis versions silently
+ignore these filters: the annotation methods then return all rows, and ``get_cnv_target_results`` applies the
+virtual panel last selected for the person instead, which can return no rows:
 
 .. code-block:: python
 

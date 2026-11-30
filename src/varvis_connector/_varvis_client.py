@@ -92,14 +92,14 @@ def _result_filter_params(virtual_panel_id: int | None, regions: list[str] | Non
     :raises ValueError: If regions are combined with a filtering virtual panel or a region is malformed.
     """
     if not regions:
-        return [f"virtualPanelId={virtual_panel_id}"] if virtual_panel_id else []
+        return [] if virtual_panel_id is None else [f"virtualPanelId={virtual_panel_id}"]
 
     if virtual_panel_id not in (None, 1):
         raise ValueError("Only one of `virtual_panel_id` or `regions` can be given")
 
     # check each region before sending, so a typo does not cost a request
     for region in regions:
-        match = re.fullmatch(r"[A-Za-z0-9_.]+:(\d+)-(\d+)", region)
+        match = re.fullmatch(r"[A-Za-z0-9_.]+:([0-9]+)-([0-9]+)", region)
         if not match or not 1 <= int(match[1]) <= int(match[2]):
             raise ValueError(f'Invalid region "{region}"; expected <chromosome>:<start>-<end> with 1 <= start <= end')
 
@@ -637,7 +637,8 @@ class VarvisClient:
         :param virtual_panel_id: Optional virtual panel ID to restrict the results to on the server (varvis 2.12.0+).
         :param regions: Optional genomic regions to restrict the results to on the server (varvis 2.12.0+), in the
             format ``<chromosome>:<start>-<end>`` with 1-based inclusive positions. Cannot be combined with a
-            virtual panel other than the "all genes" panel (ID 1).
+            virtual panel other than the "all genes" panel (ID 1). Older varvis versions silently ignore both
+            filters and return all rows.
         :return: An object of `SnvAnnotationData` containing the SNV annotations
             for the specified analysis.
         :raises ValueError: If regions are combined with a virtual panel or a region is malformed.
@@ -648,8 +649,9 @@ class VarvisClient:
             "GET",
             f"analysis/{analysis_id}/annotations" + (f"?{query}" if query else ""),
             handle_http_errors={
-                400: "Analysis not found for the given ID, or filters are not supported for this analysis.",
-                404: "Virtual panel not found.",
+                400: "Analysis not found for the given ID, a region is invalid, or filters are not supported for "
+                "this analysis.",
+                404: "Analysis or virtual panel not found.",
             },
         )
 
@@ -803,7 +805,7 @@ class VarvisClient:
         :param regions: Optional genomic regions to restrict the rows to on the server (varvis 2.12.0+), in the
             format ``<chromosome>:<start>-<end>`` with 1-based inclusive positions. Cannot be combined with a
             virtual panel other than the "all genes" panel (ID 1). Unlike ``target_coordinates``, this reduces
-            the transferred payload.
+            the transferred payload. Older varvis versions silently ignore both filters and return all rows.
         :param chunk_size: Read chunk size in bytes for the HTTP stream and cached rows. Defaults to 64 KiB.
         :param allow_buffering: If True without a supplied or cached header, buffers all raw rows in memory
             until the trailing header is parsed, then yields filtered lists or dictionaries. Avoids
@@ -848,8 +850,9 @@ class VarvisClient:
                     "GET",
                     f"analysis/{analysis_id}/annotations" + (f"?{query}" if query else ""),
                     handle_http_errors={
-                        400: "Analysis not found for the given ID, or filters are not supported for this analysis.",
-                        404: "Virtual panel not found.",
+                        400: "Analysis not found for the given ID, a region is invalid, or filters are not "
+                        "supported for this analysis.",
+                        404: "Analysis or virtual panel not found.",
                     },
                     stream=True,
                 )
@@ -1108,7 +1111,8 @@ class VarvisClient:
             session.
         :param regions: Optional genomic regions to restrict the results to (varvis 2.12.0+), in the format
             ``<chromosome>:<start>-<end>`` with 1-based inclusive positions. Regions replace the default "all genes"
-            panel and cannot be combined with any other virtual panel.
+            panel and cannot be combined with any other virtual panel. Older varvis versions silently ignore
+            regions and apply the virtual panel last selected for the person instead, which can return no rows.
         :return: An instance of CnvTargetResults containing the parsed CNV target results data.
         :raises ValueError: If `analysis_ids` is neither an integer nor a non-empty list of integers, or if regions
             are combined with a virtual panel or a region is malformed.

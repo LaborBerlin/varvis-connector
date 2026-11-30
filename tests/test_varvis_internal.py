@@ -950,6 +950,7 @@ def test_send_request_handles_forced_logout(varvis_mockapi_with_login, varvis_wi
     [
         (None, None, []),
         (7, None, ["virtualPanelId=7"]),
+        (0, None, ["virtualPanelId=0"]),
         (7, [], ["virtualPanelId=7"]),
         (None, ["chr5:140175700-140175800", "7:100-200"], ["region=chr5:140175700-140175800", "region=7:100-200"]),
         (1, ["X:1-1"], ["region=X:1-1"]),
@@ -969,6 +970,7 @@ def test_result_filter_params(virtual_panel_id, regions, expected):
         (None, ["chr1-1-2"], "Invalid region"),
         (None, [" chr1:1-2"], "Invalid region"),
         (None, ["chr1:1-2&virtualPanelId=3"], "Invalid region"),
+        (None, ["chr1:\u0661-\u0662"], "Invalid region"),
     ],
 )
 def test_result_filter_params_invalid(virtual_panel_id, regions, match):

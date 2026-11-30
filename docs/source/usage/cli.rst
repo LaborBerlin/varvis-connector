@@ -115,7 +115,7 @@ Since varvis 2.12.0, a variant overlapping several genes is returned as one row 
 - ``analysis-ids`` (required) (one or more values): One or more analysis IDs (integers).
 - ``--stream``: Stream variants row-by-row as newline-delimited JSON (JSONL) instead of loading all analyses eagerly into memory. Recommended for large WES or WGS analyses to avoid high memory usage and out-of-memory errors.
 - ``--virtual-panel-id``: Optional ID of a virtual panel to restrict the variants to on the server (varvis 2.12.0+).
-- ``--region``: Restrict the variants to a genomic region ``<chromosome>:<start>-<end>`` with 1-based inclusive positions, e.g. ``chr5:140175700-140175800`` (varvis 2.12.0+). Can be given several times; a variant overlapping any of the regions is returned once. Cannot be combined with ``--virtual-panel-id``. Unlike local filtering, server-side filters reduce the downloaded response size. As all regions are passed in the URL, use a virtual panel for large region sets.
+- ``--region``: Restrict the variants to a genomic region ``<chromosome>:<start>-<end>`` with 1-based inclusive positions, e.g. ``chr5:140175700-140175800`` (varvis 2.12.0+). Can be given several times; a variant overlapping any of the regions is returned once. Cannot be combined with ``--virtual-panel-id``. Older varvis versions ignore both options and return all variants. Unlike local filtering, server-side filters reduce the downloaded response size. As all regions are passed in the URL, use a virtual panel for large region sets.
 
 Streaming caches the full response before yielding JSONL records. It prefers
 ``$XDG_CACHE_HOME/varvis-connector`` (default: ``~/.cache/varvis-connector``), which
@@ -161,7 +161,7 @@ Retrieves the CNV target results for a specified person LIMS-ID and associated a
 - ``lims-id`` (required): A person LIMS-ID for which to retrieve results.
 - ``analysis-ids`` (required) (one or more values): One or more analysis IDs (integers).
 - ``--virtual-panel-id`` (default: ``1``): Optional ID of the virtual panel to apply in filtering the CNV target data. By default, the virtual panel ID 1, i.e. the "all genes" panel is used. If set to the string "none", the virtual panel ID will be omitted. In that case, the Varvis documentation states that "the lastly selected virtual panel for the given person is used or 'All Genes' if no virtual panel was selected yet." This means, if set to "none" the behavior depends on the selection stored in the current user's session.
-- ``--region``: Restrict the CNV target data to a genomic region ``<chromosome>:<start>-<end>`` with 1-based inclusive positions (varvis 2.12.0+). Can be given several times. Regions replace the virtual panel and cannot be combined with an explicit ``--virtual-panel-id``.
+- ``--region``: Restrict the CNV target data to a genomic region ``<chromosome>:<start>-<end>`` with 1-based inclusive positions (varvis 2.12.0+). Can be given several times. Regions replace the virtual panel and cannot be combined with an explicit ``--virtual-panel-id``. Older varvis versions ignore regions and apply the virtual panel last selected for the person instead, which can return no rows.
 
 For output formatting options see :ref:`output_options` below.
 
