@@ -387,7 +387,7 @@ class VarvisClient:
         """
         Create a client using authentication, timeout, retry, and download settings from the environment.
 
-        Since varvis 2.12.0, ``VARVIS_USER`` must name a dedicated API user; personal accounts fail to log in.
+        Since varvis 2.12.0, ``VARVIS_USER`` must name a dedicated API user; API access with a personal account is refused.
         """
         # read credentials and convert optional environment settings to their constructor types
         url, username, password = [os.getenv("VARVIS_" + s, "") for s in ("URL", "USER", "PASSWORD")]

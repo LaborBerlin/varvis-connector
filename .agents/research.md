@@ -313,7 +313,7 @@ That consistency makes the library easy to extend.
 The client can be fully initialized from environment variables:
 
 - required: `VARVIS_URL`, `VARVIS_USER`, `VARVIS_PASSWORD`
-- since varvis 2.12.0, `VARVIS_USER` must be a dedicated API user (*Api User* = *Yes* in varvis user management); personal accounts fail with the usual missing-CSRF login error
+- since varvis 2.12.0, `VARVIS_USER` must be a dedicated API user (*Api User* = *Yes* in varvis user management); API access with a personal account is refused
 - optional: `HTTPS_PROXY`, `VARVIS_SSL_VERIFY`, `VARVIS_CONNECTION_TIMEOUT`, `VARVIS_CONNECT_TIMEOUT`, `VARVIS_READ_TIMEOUT`, `VARVIS_BACKOFF_FACTOR_SECONDS`, `VARVIS_DOWNLOAD_BACKOFF_FACTOR_SECONDS`, `VARVIS_BACKOFF_MAX_TRIES`
 
 Download settings include `VARVIS_DOWNLOAD_CHUNK_SIZE`, `VARVIS_DOWNLOAD_POOL_SIZE`,
