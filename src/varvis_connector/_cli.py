@@ -47,6 +47,16 @@ from varvis_connector.models import (
 from ._log import cli_logger, LOG_LEVEL_MAPPING
 from . import __version__, VarvisClient
 from .errors import VarvisError
+from ._varvis_client import _result_filter_params
+
+
+def _region_arg(value: str) -> str:
+    """Validate a ``--region`` value while parsing arguments, so a malformed region fails before login."""
+    try:
+        _result_filter_params(None, [value])
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
+    return value
 
 
 @dataclass(frozen=True)
@@ -319,6 +329,22 @@ class _GetSnvAnnotations(_AutoLoginCmdBase):
                 "If cache creation fails, use the system temporary directory with a warning."
             ),
         )
+        # server-side filters (varvis 2.12.0+); varvis rejects requests that combine both
+        filters = argparser.add_mutually_exclusive_group()
+        filters.add_argument(
+            "--virtual-panel-id",
+            type=int,
+            help="Optional ID of a virtual panel to restrict the variants to (varvis 2.12.0+).",
+        )
+        filters.add_argument(
+            "--region",
+            action="append",
+            type=_region_arg,
+            dest="regions",
+            metavar="CHR:START-END",
+            help="Restrict the variants to a genomic region with 1-based inclusive positions, e.g. "
+            "chr5:140175700-140175800 (varvis 2.12.0+). Can be given several times.",
+        )
         cls._set_arguments_for_fileoutput(argparser)
 
     def run(self) -> None:
@@ -344,7 +370,12 @@ class _GetSnvAnnotations(_AutoLoginCmdBase):
                     try:
                         # stream variants for analysis and open output when its first record is ready
                         for variant in self.client.iter_snv_annotations(
-                            a_id, as_dict=True, allow_buffering=False, stream_to_tempfile=True
+                            a_id,
+                            as_dict=True,
+                            allow_buffering=False,
+                            stream_to_tempfile=True,
+                            virtual_panel_id=self.parsed_args.virtual_panel_id,
+                            regions=self.parsed_args.regions,
                         ):
                             record = {"analysis_id": a_id, **variant}
                             if output is None:
@@ -373,7 +404,9 @@ class _GetSnvAnnotations(_AutoLoginCmdBase):
                 continue
 
             try:
-                output_data[a_id] = self.client.get_snv_annotations(a_id)
+                output_data[a_id] = self.client.get_snv_annotations(
+                    a_id, virtual_panel_id=self.parsed_args.virtual_panel_id, regions=self.parsed_args.regions
+                )
             except (VarvisError, requests.RequestException) as exc:
                 self.logger.warning(f"Could not retrieve SNV annotations for analysis ID {a_id}: {exc}")
 
@@ -402,7 +435,18 @@ class _GetCnvTargetResults(_AutoLoginCmdBase):
             nargs="+",
             help="One or more analysis IDs (integers).",
         )
-        argparser.add_argument(
+        # varvis rejects requests that combine a virtual panel with regions
+        filters = argparser.add_mutually_exclusive_group()
+        filters.add_argument(
+            "--region",
+            action="append",
+            type=_region_arg,
+            dest="regions",
+            metavar="CHR:START-END",
+            help="Restrict the CNV target data to a genomic region with 1-based inclusive positions, e.g. "
+            "chr5:140175700-140175800 (varvis 2.12.0+). Can be given several times. Replaces the virtual panel.",
+        )
+        filters.add_argument(
             "--virtual-panel-id",
             default=1,
             help="Optional ID of the virtual panel to apply in filtering the CNV target data. By default, the "
@@ -429,6 +473,7 @@ class _GetCnvTargetResults(_AutoLoginCmdBase):
                 self.parsed_args.lims_id,
                 analysis_ids=analysis_ids,
                 virtual_panel_id=virtual_panel_id,
+                regions=self.parsed_args.regions,
             )
         except (VarvisError, requests.RequestException) as exc:
             self.logger.error(f'Could not retrieve CNV target results for LIMS-ID "{self.parsed_args.lims_id}": {exc}')

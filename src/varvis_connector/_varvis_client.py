@@ -18,6 +18,7 @@ from collections import Counter
 import logging
 import os
 import random
+import re
 import tempfile
 import threading
 import time
@@ -75,6 +76,34 @@ TModel = TypeVar("TModel", bound=BaseModel)
 def _url_param(param: str) -> str:
     """Apply URL quoting to a URL parameter string."""
     return quote(param, safe="")
+
+
+def _result_filter_params(virtual_panel_id: int | None, regions: list[str] | None) -> list[str]:
+    """
+    Build the query parameters that restrict SNV/CNV results to a virtual panel or to genomic regions.
+
+    Varvis rejects requests that combine both filters, so regions replace the virtual panel. Only the "all genes"
+    panel (ID 1) may be combined with regions, because it does not filter and is therefore dropped.
+
+    :param virtual_panel_id: Optional virtual panel ID.
+    :param regions: Optional genomic regions in the format ``<chromosome>:<start>-<end>`` with 1-based inclusive
+        positions, e.g. ``chr5:140175700-140175800``.
+    :return: Query parameters in the form ``name=value``, ready to be joined with ``&``.
+    :raises ValueError: If regions are combined with a filtering virtual panel or a region is malformed.
+    """
+    if not regions:
+        return [f"virtualPanelId={virtual_panel_id}"] if virtual_panel_id else []
+
+    if virtual_panel_id not in (None, 1):
+        raise ValueError("Only one of `virtual_panel_id` or `regions` can be given")
+
+    # check each region before sending, so a typo does not cost a request
+    for region in regions:
+        match = re.fullmatch(r"[A-Za-z0-9_.]+:(\d+)-(\d+)", region)
+        if not match or not 1 <= int(match[1]) <= int(match[2]):
+            raise ValueError(f'Invalid region "{region}"; expected <chromosome>:<start>-<end> with 1 <= start <= end')
+
+    return [f"region={region}" for region in regions]
 
 
 def _validate_download_filename(file_name: str) -> str:
@@ -587,7 +616,13 @@ class VarvisClient:
             finally:
                 self._reset_state_on_logout()
 
-    def get_snv_annotations(self, analysis_id: int) -> SnvAnnotationData:
+    def get_snv_annotations(
+        self,
+        analysis_id: int,
+        *,
+        virtual_panel_id: int | None = None,
+        regions: list[str] | None = None,
+    ) -> SnvAnnotationData:
         """
         Retrieves the SNV (Single Nucleotide Variant) annotations for a given analysis
         based on the specified analysis ID. This method sends an HTTP GET request
@@ -599,14 +634,23 @@ class VarvisClient:
 
         :param analysis_id: The unique identifier of the analysis for which SNV
             annotations are being retrieved.
+        :param virtual_panel_id: Optional virtual panel ID to restrict the results to on the server (varvis 2.12.0+).
+        :param regions: Optional genomic regions to restrict the results to on the server (varvis 2.12.0+), in the
+            format ``<chromosome>:<start>-<end>`` with 1-based inclusive positions. Cannot be combined with a
+            virtual panel other than the "all genes" panel (ID 1).
         :return: An object of `SnvAnnotationData` containing the SNV annotations
             for the specified analysis.
+        :raises ValueError: If regions are combined with a virtual panel or a region is malformed.
         """
+        query = "&".join(_result_filter_params(virtual_panel_id, regions))
         self.logger.info("Getting SNV annotations for analysis %d", analysis_id)
         resp = self._send_request(
             "GET",
-            f"analysis/{analysis_id}/annotations",
-            handle_http_errors={400: "Analysis not found for the given ID."},
+            f"analysis/{analysis_id}/annotations" + (f"?{query}" if query else ""),
+            handle_http_errors={
+                400: "Analysis not found for the given ID, or filters are not supported for this analysis.",
+                404: "Virtual panel not found.",
+            },
         )
 
         return _parse_response_for_model(SnvAnnotationData, resp)
@@ -646,6 +690,8 @@ class VarvisClient:
         header: Sequence[Any] | None = None,
         target_genes: Collection[str] | None = None,
         target_coordinates: Collection[tuple[str, int]] | None = None,
+        virtual_panel_id: int | None = None,
+        regions: list[str] | None = None,
         chunk_size: int = 65536,
         allow_buffering: bool = False,
         header_callback: Callable[[list[SnvAnnotationHeaderItem]], None] | None = None,
@@ -661,6 +707,8 @@ class VarvisClient:
         header: Sequence[Any] | None = None,
         target_genes: Collection[str] | None = None,
         target_coordinates: Collection[tuple[str, int]] | None = None,
+        virtual_panel_id: int | None = None,
+        regions: list[str] | None = None,
         chunk_size: int = 65536,
         allow_buffering: bool = False,
         header_callback: Callable[[list[SnvAnnotationHeaderItem]], None] | None = None,
@@ -676,6 +724,8 @@ class VarvisClient:
         header: Sequence[Any] | None = None,
         target_genes: Collection[str] | None = None,
         target_coordinates: Collection[tuple[str, int]] | None = None,
+        virtual_panel_id: int | None = None,
+        regions: list[str] | None = None,
         chunk_size: int = 65536,
         allow_buffering: bool = False,
         header_callback: Callable[[list[SnvAnnotationHeaderItem]], None] | None = None,
@@ -690,6 +740,8 @@ class VarvisClient:
         header: Sequence[Any] | None = None,
         target_genes: Collection[str] | None = None,
         target_coordinates: Collection[tuple[str, int]] | None = None,
+        virtual_panel_id: int | None = None,
+        regions: list[str] | None = None,
         chunk_size: int = 65536,
         allow_buffering: bool = False,
         header_callback: Callable[[list[SnvAnnotationHeaderItem]], None] | None = None,
@@ -747,6 +799,11 @@ class VarvisClient:
             arrays whose first value is the chromosome or position. Both filters must match when supplied together.
             Since varvis 2.12.0, a variant overlapping several genes yields one row per gene, so a coordinate can
             match several rows.
+        :param virtual_panel_id: Optional virtual panel ID to restrict the rows to on the server (varvis 2.12.0+).
+        :param regions: Optional genomic regions to restrict the rows to on the server (varvis 2.12.0+), in the
+            format ``<chromosome>:<start>-<end>`` with 1-based inclusive positions. Cannot be combined with a
+            virtual panel other than the "all genes" panel (ID 1). Unlike ``target_coordinates``, this reduces
+            the transferred payload.
         :param chunk_size: Read chunk size in bytes for the HTTP stream and cached rows. Defaults to 64 KiB.
         :param allow_buffering: If True without a supplied or cached header, buffers all raw rows in memory
             until the trailing header is parsed, then yields filtered lists or dictionaries. Avoids
@@ -761,7 +818,8 @@ class VarvisClient:
             header. Bounds row memory usage but requires full-response storage and file I/O, and delays
             output until the transfer and any required header scan finish.
         :return: An iterator yielding individual variant rows as lists or dictionaries.
-        :raises ValueError: If dictionaries or filters require a header without buffering or temporary-file caching.
+        :raises ValueError: If dictionaries or filters require a header without buffering or temporary-file caching,
+            or if regions are combined with a virtual panel or a region is malformed.
         :raises VarvisError: If the Varvis API responds with an error or the payload terminates prematurely.
         :raises OSError: If temporary-file creation fails in both locations or cache I/O fails.
         """
@@ -780,6 +838,7 @@ class VarvisClient:
                 "allow_buffering=True."
             )
 
+        query = "&".join(_result_filter_params(virtual_panel_id, regions))
         self.logger.info("Streaming SNV annotations for analysis %d (as_dict=%s)", analysis_id, as_dict)
 
         # close the response and optional cache on failure, completion, or generator close
@@ -787,8 +846,11 @@ class VarvisClient:
             resp = stack.enter_context(
                 self._send_request(
                     "GET",
-                    f"analysis/{analysis_id}/annotations",
-                    handle_http_errors={400: "Analysis not found for the given ID."},
+                    f"analysis/{analysis_id}/annotations" + (f"?{query}" if query else ""),
+                    handle_http_errors={
+                        400: "Analysis not found for the given ID, or filters are not supported for this analysis.",
+                        404: "Virtual panel not found.",
+                    },
                     stream=True,
                 )
             )
@@ -1027,10 +1089,11 @@ class VarvisClient:
         person_lims_id: str,
         analysis_ids: int | list[int],
         virtual_panel_id: int | None = 1,
+        regions: list[str] | None = None,
     ) -> CnvTargetResults:
         """
         Retrieves the Copy Number Variant (CNV) target results for a specified person LIMS-ID and associated analyses.
-        A virtual panel can also optionally be specified to filter the results.
+        A virtual panel or genomic regions can also optionally be specified to filter the results.
 
         This method communicates with an external API to request and retrieve the CNV target results. The analysis IDs
         can be provided either as a single integer or a list of integers. Results are validated to ensure they align
@@ -1043,8 +1106,12 @@ class VarvisClient:
             states that "the lastly selected virtual panel for the given person is used or 'All Genes' if no virtual
             panel was selected yet.", i.e. if None the behavior depends on the selection stored in the current user's
             session.
+        :param regions: Optional genomic regions to restrict the results to (varvis 2.12.0+), in the format
+            ``<chromosome>:<start>-<end>`` with 1-based inclusive positions. Regions replace the default "all genes"
+            panel and cannot be combined with any other virtual panel.
         :return: An instance of CnvTargetResults containing the parsed CNV target results data.
-        :raises ValueError: If `analysis_ids` is neither an integer nor a non-empty list of integers.
+        :raises ValueError: If `analysis_ids` is neither an integer nor a non-empty list of integers, or if regions
+            are combined with a virtual panel or a region is malformed.
         :raises requests.HTTPError: For errors occurring during the API request if they are unrelated to 422 status codes.
         :raises VarvisError: If the API response indicates an invalid analysis ID, or an unknown person LIMS-ID or
             virtual panel ID.
@@ -1054,15 +1121,14 @@ class VarvisClient:
         if not analysis_ids:
             raise ValueError("Parameter `analysis_ids` must be either an integer a non-empty list of integers")
 
+        filters = _result_filter_params(virtual_panel_id, regions)
         self.logger.info(
             "Getting CNV target results for person LIMS-ID %s, analysis IDs %s%s",
             person_lims_id,
             ", ".join(map(str, analysis_ids)),
-            ", " + str(virtual_panel_id) if virtual_panel_id else "",
+            "".join(f", {f}" for f in filters),
         )
-        query_params = "&".join(f"analysisIds={a_id}" for a_id in analysis_ids)
-        if virtual_panel_id:
-            query_params += f"&virtualPanelId={virtual_panel_id}"
+        query_params = "&".join([*(f"analysisIds={a_id}" for a_id in analysis_ids), *filters])
 
         resp = self._send_request(
             "GET",

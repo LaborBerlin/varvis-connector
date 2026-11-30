@@ -26,6 +26,7 @@ from io import StringIO
 from pathlib import Path
 from typing import Any
 from unittest import mock
+from urllib.parse import urlsplit
 
 import pytest
 import requests
@@ -2139,6 +2140,63 @@ def test_request(
         assert output_text == json.dumps(expected_output, indent=output_indent or None)
 
     assert "Logout successful" in out
+
+
+@pytest.mark.parametrize(
+    "cmd, further_args, endpoint, expected_query",
+    [
+        (
+            "get-snv-annotations",
+            ["--region", "chr1:1-2", "--region", "2:3-4", "5"],
+            "api/analysis/5/annotations",
+            "region=chr1:1-2&region=2:3-4",
+        ),
+        (
+            "get-snv-annotations",
+            ["--stream", "--virtual-panel-id", "7", "5"],
+            "api/analysis/5/annotations",
+            "virtualPanelId=7",
+        ),
+        (
+            "get-cnv-target-results",
+            ["L1", "5", "--region", "chr1:1-2"],
+            "api/results/L1/cnv",
+            "analysisIds=5&region=chr1:1-2",
+        ),
+    ],
+)
+def test_result_filter_options(
+    capfd, monkeypatch, tmp_path, varvis_mockapi_with_login, cmd, further_args, endpoint, expected_query
+):
+    """Forward --virtual-panel-id and repeated --region options as server-side filters."""
+    _set_up_cmd_args_and_env_with_output(tmp_path, monkeypatch, cmd, False, None, further_args)
+    varvis_mockapi_with_login.get(MOCK_URL + endpoint, status_code=404)
+
+    with pytest.raises(SystemExit):
+        main()
+
+    queries = [urlsplit(r.url).query for r in varvis_mockapi_with_login.request_history if endpoint in r.url]
+    assert queries == [expected_query]
+
+
+@pytest.mark.parametrize(
+    "cmd, further_args, expected_err",
+    [
+        ("get-snv-annotations", ["--virtual-panel-id", "7", "--region", "chr1:1-2", "5"], "not allowed with argument"),
+        ("get-cnv-target-results", ["L1", "5", "--virtual-panel-id", "7", "--region", "chr1:1-2"], "not allowed with"),
+        ("get-snv-annotations", ["--region", "chr1:5-1", "5"], 'Invalid region "chr1:5-1"'),
+        ("get-cnv-target-results", ["L1", "5", "--region", "chr1"], 'Invalid region "chr1"'),
+    ],
+)
+def test_result_filter_options_invalid(capfd, monkeypatch, tmp_path, cmd, further_args, expected_err):
+    """Reject malformed regions and regions combined with a virtual panel before contacting varvis."""
+    _set_up_cmd_args_and_env_with_output(tmp_path, monkeypatch, cmd, False, None, further_args)
+
+    with pytest.raises(SystemExit) as exc_info:
+        main()
+
+    assert exc_info.value.code == 2
+    assert expected_err in capfd.readouterr().err
 
 
 def _set_up_cmd_args_and_env_with_output(tmp_path, monkeypatch, cmd, output_to_file, output_indent, further_args=None):
