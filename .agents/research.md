@@ -749,6 +749,13 @@ The repository has a strong test surface.
 
 The project uses `requests-mock` fixtures rather than hitting the real API in most tests. Shared login mocks live in `tests/_common.py`.
 
+Warning-suppression and non-HTTPS download guards use mocks with assertion side effects
+and explicit no-call assertions, avoiding intentionally unexecuted callback bodies in test
+coverage. Streaming CLI assertions parse empty and nonempty JSONL output uniformly.
+Panel-creation tests explicitly exercise active and inactive command-line values, and
+person-creation tests explicitly exercise omitted and specified sex values, so coverage
+of these branches does not depend on generated model values.
+
 Download retry tests replace urllib3's wire request method while exercising the actual
 session, mounted adapter, and retry policy. Controlled jitter draws and intercepted sleeps
 verify attempt limits, exponential delay windows, disabled backoff, and eventual success or

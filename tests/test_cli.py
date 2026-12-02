@@ -832,12 +832,9 @@ def test_get_snv_annotations_stream(
             assert captured.err.startswith("Running varvis_connector ")
             content = captured.out.strip()
 
-        if content:
-            lines = content.splitlines()
-            records = [json.loads(line) for line in lines]
-            assert records == expected_records
-        else:
-            assert expected_records == []
+        # parse both empty and nonempty output with the same assertion
+        records = [json.loads(line) for line in content.splitlines()]
+        assert records == expected_records
 
     # each successful analysis uses one cache and every valid id triggers one annotations request
     expected_call = mock.call() if cache_unavailable else mock.call(dir=cache_home / "varvis-connector")
@@ -1524,7 +1521,8 @@ def test_get_virtual_panel(
 @pytest.mark.parametrize(
     "set_data, input_from_file, expect_error",
     [
-        ({}, None, None),
+        ({"active": True}, None, None),
+        ({"active": False}, None, None),
         ({}, "-", None),
         ({}, "test.json", None),
         (
@@ -1543,6 +1541,8 @@ def test_create_virtual_panel(
     input_from_file,
     expect_error,
 ):
+    """Create panels through arguments or JSON with explicit active and inactive argument cases."""
+    # map model fields to command-line options
     virtual_panel_fields_to_args = {
         "name": "name",
         "active": "active",

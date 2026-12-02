@@ -309,12 +309,15 @@ def test_login_mocked(varvis_mockapi_with_login):
 
 
 def test_disabling_ssl_verification_does_not_disable_warnings(monkeypatch):
-    def unexpected_disable_warnings(*args, **kwargs):
-        pytest.fail("Client construction must not change process-wide warning filters")
-
+    """Keep process-wide warning filters unchanged when client SSL verification is disabled."""
+    # fail immediately if construction attempts to suppress warnings
+    unexpected_disable_warnings = mock.Mock(
+        side_effect=AssertionError("Client construction must not change process-wide warning filters")
+    )
     monkeypatch.setattr("urllib3.disable_warnings", unexpected_disable_warnings)
 
     VarvisClient("https://example.com/", "user", "password", ssl_verify=False)
+    unexpected_disable_warnings.assert_not_called()
 
 
 def test_login_fail(varvis_init_data):
@@ -851,14 +854,17 @@ def test_get_person(varvis, person_lims_id, expect_error):
 
 
 @pytest.mark.parametrize(
-    "data_as_dict, simulate_validation_error",
+    "data_as_dict, simulate_validation_error, sex",
     [
-        (False, False),
-        (True, False),
-        (False, True),
+        (False, False, None),
+        (True, False, "MALE"),
+        (False, True, None),
     ],
 )
-def test_create_or_update_person(varvis, data_as_dict, simulate_validation_error):
+def test_create_or_update_person(varvis, data_as_dict, simulate_validation_error, sex):
+    """Create and update live test persons with explicit and omitted sex values."""
+
+    # verify stored personal fields and the server's default for an omitted sex
     def _check_person_stored(person_stored, model, updated_birthdate=None):
         assert person_stored.personalInformation.limsId == lims_id
         assert person_stored.clinicalInformation.limsId == lims_id
@@ -915,6 +921,7 @@ def test_create_or_update_person(varvis, data_as_dict, simulate_validation_error
         birthDateDay=8,
         hpoTermIds=hpo_term_sample or None,
         country="Germany",
+        sex=sex,
     )
     if data_as_dict:
         data = model.model_dump()
@@ -1377,9 +1384,11 @@ def test_validate_download_filename_accepts_regular_names(file_name):
 
 @pytest.mark.parametrize("url", ["http://example.com/file", "ftp://example.com/file", "https:file"])
 def test_download_files_from_urls_parallel_rejects_non_https(monkeypatch, varvis, tmp_path, url):
-    def unexpected_request(*args, **kwargs):
-        pytest.fail("Non-HTTPS URL should be rejected before making a request")
-
+    """Reject non-HTTPS downloads before sending any HTTP request."""
+    # fail immediately if URL validation permits a network request
+    unexpected_request = mock.Mock(
+        side_effect=AssertionError("Non-HTTPS URL should be rejected before making a request")
+    )
     monkeypatch.setattr("varvis_connector._varvis_client.Session.get", unexpected_request)
 
     result = varvis.download_files_from_urls_parallel(
@@ -1391,6 +1400,7 @@ def test_download_files_from_urls_parallel_rejects_non_https(monkeypatch, varvis
 
     assert result == {}
     assert not (tmp_path / "file").exists()
+    unexpected_request.assert_not_called()
 
 
 @pytest.mark.parametrize("failures_before_success", [0, 1, 2, 3])
