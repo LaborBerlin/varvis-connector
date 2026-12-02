@@ -173,7 +173,8 @@ class _CheckLoginCmd(_CmdBase):
     help: ClassVar[str] = "Check if logging in succeeds with the provided credentials."
 
     def run(self) -> None:
-        self.client.login(raise_for_status=False)
+        if not self.client.login(raise_for_status=False):
+            exit(1)
 
     def cleanup(self) -> None:
         self.client.logout()
@@ -184,7 +185,8 @@ class _AutoLoginCmdBase(_CmdBase):
     """Base class for CLI commands that automatically login and logout."""
 
     def run(self) -> None:
-        self.client.login()
+        if not self.client.login(raise_for_status=False):
+            exit(1)
 
     def cleanup(self) -> None:
         self.client.logout()

@@ -559,7 +559,10 @@ def test_optional_args(monkeypatch_clean_env, argname, argvalue, set_envvar, env
             assert client_val == argvalue
 
 
-def test_check_login(capfd, monkeypatch, varvis_mockapi_with_login):
+@pytest.mark.parametrize("command_args", [["check-login"], ["get-internal-person-id", "test-lims"]])
+def test_check_login(capfd, monkeypatch, varvis_mockapi_with_login, command_args):
+    """Successful explicit and automatic login return normally and log out."""
+    # configure successful authentication and a retrieval for the automatic-login command
     args = [
         "--api-url",
         MOCK_URL,
@@ -568,15 +571,52 @@ def test_check_login(capfd, monkeypatch, varvis_mockapi_with_login):
         "--password",
         "mockpw",
     ]
-    monkeypatch.setattr(sys, "argv", ["varvis_connector"] + args + ["check-login"])
-    assert varvis_mockapi_with_login
+    monkeypatch.setattr(sys, "argv", ["varvis_connector"] + args + command_args)
+    varvis_mockapi_with_login.get(MOCK_URL + "api/person/test-lims/id", json={"response": 123, "success": True})
 
-    main()
+    # a normal return from the entry point results in a successful process exit
+    assert main() is None
 
+    # retrieval commands route login messages to stderr to keep stdout valid JSON
     captured = capfd.readouterr()
-    stdout_text = captured.out
-    assert "Login successful" in stdout_text
-    assert "Logout successful" in stdout_text
+    log_text = captured.out + captured.err
+    assert "Login successful" in log_text
+    assert "Logout successful" in log_text
+
+
+@pytest.mark.parametrize("command_args", [["check-login"], ["get-internal-person-id", "test-lims"]])
+@pytest.mark.parametrize(
+    "phase, response_options",
+    [
+        pytest.param("initial", {"status_code": 500}, id="initial-http-error"),
+        pytest.param("initial", {}, id="initial-missing-csrf"),
+        pytest.param("login", {"status_code": 403}, id="rejected-credentials"),
+        pytest.param("login", {"status_code": 500}, id="login-http-error"),
+        pytest.param("login", {}, id="login-missing-csrf"),
+        pytest.param("initial", {"exc": requests.ConnectionError}, id="initial-connection-error"),
+        pytest.param("initial", {"exc": requests.Timeout}, id="initial-timeout"),
+        pytest.param("login", {"exc": requests.ConnectionError}, id="login-connection-error"),
+        pytest.param("login", {"exc": requests.Timeout}, id="login-timeout"),
+    ],
+)
+def test_login_failure_exits_with_error(monkeypatch, varvis_mockapi_with_login, command_args, phase, response_options):
+    """Failed explicit and automatic login exit with status 1 before retrieving data."""
+    # fail one stage of the real HTTP login flow
+    monkeypatch.setenv("VARVIS_PASSWORD", "mockpw")
+    monkeypatch.setattr(
+        sys, "argv", ["varvis_connector", "--api-url", MOCK_URL, "--username", "mockuser"] + command_args
+    )
+    if phase == "initial":
+        varvis_mockapi_with_login.head(MOCK_URL, **response_options)
+    else:
+        varvis_mockapi_with_login.post(MOCK_URL + "login", **response_options)
+
+    # reject failed authentication even when the client reports it by returning false
+    with pytest.raises(SystemExit) as exc_info:
+        main()
+
+    assert exc_info.value.code == 1
+    assert all(request.url in (MOCK_URL, MOCK_URL + "login") for request in varvis_mockapi_with_login.request_history)
 
 
 @pytest.mark.parametrize(

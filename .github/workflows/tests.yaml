@@ -78,6 +78,14 @@ jobs:
         if: github.event_name != 'pull_request' || matrix.python-version != '3.12'
         run: uv sync --locked --all-groups --all-extras
 
+      - name: Check varvis login
+        run: |
+          uv run varvis_connector --loglevel debug check-login
+        env:
+          VARVIS_URL: ${{ vars.VARVIS_TEST_PLAYGROUND_URL }}
+          VARVIS_USER: ${{ secrets.VARVIS_TEST_PLAYGROUND_USER }}
+          VARVIS_PASSWORD: ${{ secrets.VARVIS_TEST_PLAYGROUND_PASSWORD }}
+
       - name: Run tests via pytest
         if: github.event_name != 'pull_request' || matrix.python-version != '3.12'
         run: |

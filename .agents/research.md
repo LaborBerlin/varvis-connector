@@ -521,6 +521,12 @@ At runtime:
 
 Command cleanup runs after command execution on normal returns, raised errors, and command-level exits. Automatic-login commands use cleanup to send the logout request, while unexpected ordinary exceptions are logged and converted to exit status 1.
 
+`check-login` and automatic-login commands exit with status 1 when login returns false,
+including HTTP errors and missing CSRF tokens, as well as when login raises a network error.
+CLI regression tests exercise both login stages with HTTP failures, missing tokens,
+connection errors, and timeouts for explicit and automatic login. Successful login returns
+normally and performs logout.
+
 ### Good CLI design decisions
 
 - Top-level connection/auth settings are derived from the client definition, reducing duplication.
