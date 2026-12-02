@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.6.0 - 2026-12-02
+
+### Bug Fixes
+
+- Adapt code to different login failure handling introduced in varvis 2.12.0 (#20)
+- Accept cnvId in pending CNV API response introduced in varvis 2.12.0 (#20)
+- Check-login and other commands should fail with exit code 1 whenever the login fails (#52)
+
+### Documentation
+
+- Add notes about newly introduced API users in varvis 2.12.0 (#20)
+- Document rebase-only workflow and commit conventions
+
+### Features
+
+- Filter SNV and CNV results by virtual panel or region on the server
+
+### Other
+
+- Update python dependencies, development tools and GitHub actions (#51)
+
+### Testing
+
+- Adapt test fixtures in live integration tests to changed IDs in new varvis 2.12.0 testing instance (#20)
+- Use region-filtered SNV requests to decrease test run-time on our side and server-load on varvis side
+- Fix missing coverage in a few test cases
+- Enable SSL verification by default
+
 ## 0.5.1 - 2026-11-10
 
 ### Development

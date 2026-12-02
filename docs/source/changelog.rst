@@ -1,6 +1,42 @@
 Changelog
 =========
 
+.. _060---2026-12-02:
+
+0.6.0 - 2026-12-02
+------------------
+
+Bug Fixes
+~~~~~~~~~
+
+- Adapt code to different login failure handling introduced in varvis 2.12.0 (#20)
+- Accept cnvId in pending CNV API response introduced in varvis 2.12.0 (#20)
+- Check-login and other commands should fail with exit code 1 whenever the login fails (#52)
+
+Documentation
+~~~~~~~~~~~~~
+
+- Add notes about newly introduced API users in varvis 2.12.0 (#20)
+- Document rebase-only workflow and commit conventions
+
+Features
+~~~~~~~~
+
+- Filter SNV and CNV results by virtual panel or region on the server
+
+Other
+~~~~~
+
+- Update python dependencies, development tools and GitHub actions (#51)
+
+Testing
+~~~~~~~
+
+- Adapt test fixtures in live integration tests to changed IDs in new varvis 2.12.0 testing instance (#20)
+- Use region-filtered SNV requests to decrease test run-time on our side and server-load on varvis side
+- Fix missing coverage in a few test cases
+- Enable SSL verification by default
+
 .. _051---2026-11-10:
 
 0.5.1 - 2026-11-10
@@ -11,6 +47,8 @@ Development
 
 - Remove your-highness from CODEOWNERS
 
+.. _documentation-1:
+
 Documentation
 ~~~~~~~~~~~~~
 
@@ -20,6 +58,8 @@ Documentation
 
 0.5.0 - 2026-11-10
 ------------------
+
+.. _bug-fixes-1:
 
 Bug Fixes
 ~~~~~~~~~
@@ -34,10 +74,14 @@ Development
 - [**breaking**] Drop Python 3.10 support
 - Add Python 3.15 support
 
+.. _other-1:
+
 Other
 ~~~~~
 
 - Update Python dependencies and setup-uv pins
+
+.. _testing-1:
 
 Testing
 ~~~~~~~
@@ -49,7 +93,7 @@ Testing
 0.4.0 - 2026-10-28
 ------------------
 
-.. _bug-fixes-1:
+.. _bug-fixes-2:
 
 Bug Fixes
 ~~~~~~~~~
@@ -87,7 +131,7 @@ Development
 
 - Add simongig to CODEOWNERS
 
-.. _documentation-1:
+.. _documentation-2:
 
 Documentation
 ~~~~~~~~~~~~~
@@ -97,12 +141,14 @@ Documentation
 - Update documentation regarding actionlint, pinact and new workflows
 - Update documentation to mention the latest improvements
 
+.. _features-1:
+
 Features
 ~~~~~~~~
 
 - Warn when password is passed as an argument
 
-.. _other-1:
+.. _other-2:
 
 Other
 ~~~~~
@@ -126,7 +172,7 @@ Refactor
 
 - Replace argparse FileType with deferred pathlib file handling
 
-.. _testing-1:
+.. _testing-2:
 
 Testing
 ~~~~~~~
@@ -139,7 +185,7 @@ Testing
 0.3.0 - 2026-09-22
 ------------------
 
-.. _bug-fixes-2:
+.. _bug-fixes-3:
 
 Bug Fixes
 ~~~~~~~~~
@@ -164,14 +210,14 @@ Development
 - Add your-highness to codeowners list
 - Update dependencies
 
-.. _features-1:
+.. _features-2:
 
 Features
 ~~~~~~~~
 
 - Add streaming support for SNV annotations to prevent OOM
 
-.. _other-2:
+.. _other-3:
 
 Other
 ~~~~~
@@ -184,7 +230,7 @@ Styling
 
 - Configure ruff lint select and clean up parser imports
 
-.. _testing-2:
+.. _testing-3:
 
 Testing
 ~~~~~~~
@@ -197,7 +243,7 @@ Testing
 0.2.2.post1 - 2026-05-29
 ------------------------
 
-.. _documentation-2:
+.. _documentation-3:
 
 Documentation
 ~~~~~~~~~~~~~
@@ -209,14 +255,14 @@ Documentation
 0.2.2 - 2026-05-27
 ------------------
 
-.. _documentation-3:
+.. _documentation-4:
 
 Documentation
 ~~~~~~~~~~~~~
 
 - Add varvis logo and disclaimer
 
-.. _other-3:
+.. _other-4:
 
 Other
 ~~~~~
@@ -244,14 +290,14 @@ Development
 - Don't overwrite commit message when amending the vers. bump commit
 - Require ``make audit`` in update-dependencies skill
 
-.. _documentation-4:
+.. _documentation-5:
 
 Documentation
 ~~~~~~~~~~~~~
 
 - Fix link and typo in installation section
 
-.. _other-4:
+.. _other-5:
 
 Other
 ~~~~~
@@ -282,14 +328,14 @@ CI
 - Add docs pages workflow
 - Set up publishing to PyPI and GitHub releases
 
-.. _documentation-5:
+.. _documentation-6:
 
 Documentation
 ~~~~~~~~~~~~~
 
 - Add GPLv3 license and respective notes
 
-.. _other-5:
+.. _other-6:
 
 Other
 ~~~~~
@@ -297,7 +343,7 @@ Other
 - Squash git history to create first public release
 - Set up AI assistance by providing AGENTS.md and ``update-dependencies`` skill
 
-.. _testing-3:
+.. _testing-4:
 
 Testing
 ~~~~~~~
