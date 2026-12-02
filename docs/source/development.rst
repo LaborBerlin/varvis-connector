@@ -24,13 +24,14 @@ The development workflow is as follows:
    ``make release``.
 4. Once the issue is tackled and the CI pipeline succeeds, create a release
    branch (see naming conventions below) from the ``develop/**`` branch,
-   optionally merging in other development branches.
+   optionally integrating other development branches through rebasing.
 5. Create a PR from the release branch to ``main`` using ``make pr``. This will
    also update the changelog. Make sure all necessary issues are referenced in
    the PR. The version then under review should **not** be a development
    version, but a production version (i.e. no ``.devN`` suffix). The CI
    pipeline will run on the PR with all necessary checks.
-6. After the PR is reviewed, rebase to ``main``.
+6. After the PR is reviewed, integrate it into ``main`` using rebase and merge,
+   without creating a merge commit.
 7. Finally, pull the updated ``main`` branch and run ``make release`` to create a production
    release. This will run the CI pipeline for building the package, creating a
    GitHub release, publishing the package to PyPI and generating the
@@ -40,6 +41,23 @@ There may be deviations from this workflow, especially for hot fixes: You may
 directly create a development branch without an issue, but then you should make
 sure to create a PR from the branch to ``main`` as soon as possible.
 
+Git commit conventions
+^^^^^^^^^^^^^^^^^^^^^^
+
+Follow the Conventional Commits standard linked above and keep the Git history linear:
+
+- Use rebasing to update and integrate branches. Merge commits are not allowed;
+  use the rebase-and-merge option when integrating a PR.
+- Before opening a PR, fold corrections into the commits they belong to. Use
+  ``git commit --amend`` for the latest commit, or ``git commit --fixup=<commit>``
+  followed by ``git rebase -i --autosquash <base>`` for an earlier commit.
+  Replace ``<base>`` with the branch or commit your work builds on. Resolve all
+  fixup commits before requesting review.
+- Keep the number of commits per PR as small as practical, with each commit
+  representing one logical change.
+- Keep the changes within each commit minimal and focused. Put unrelated work
+  in separate PRs.
+
 Branch naming conventions
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -47,7 +65,7 @@ The following branch naming conventions are used and are also used as push
 triggers by the GitHub Actions workflows:
 
 - ``main`` is the main development branch: production releases are based from
-  merges into this branch; avoid pushing to this branch directly;
+  changes rebased into this branch; avoid pushing to this branch directly;
 - ``develop/**`` is used for development branches, mostly based on GitHub
   issues (i.e. ``develop/123-nice-feature`` for issue #123); pushes to these
   branches trigger CI tests and code quality checks;

@@ -876,6 +876,7 @@ The repository contains workflows for:
 - tests intentionally serialize CI concurrency to reduce load on the Varvis server
 - dependency updates are partially automated through a scheduled workflow that opens an issue, creates a branch, updates `uv.lock`, and pushes a commit
 - `git-cliff` is used both for changelog generation and for conventional-commit enforcement
+- The development guide and `CONTRIBUTING.md` require a linear history through rebasing without merge commits, corrections folded into commits with amend or autosquashed fixups before PR review, few commits per PR, and minimal focused changes per commit.
 - `uv` uses a seven-day dependency cooldown through `exclude-newer`, with no package-specific exceptions
 - Python dependency refreshes use `make depupgrade`, which runs only `uv lock -U` and `uv sync --all-groups --all-extras`; `make toolupgrade` separately upgrades the tools listed in `Makefile` and runs `pre-commit autoupdate`
 - external GitHub Actions use full commit SHA pins with version comments; `astral-sh/setup-uv` uses `68559e99cc807c1eb7e9238fd43a15bba460eec2` (`v10.3.3`), and GitHub Releases use `softprops/action-gh-release`

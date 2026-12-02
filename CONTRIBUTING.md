@@ -13,7 +13,7 @@ how to contribute. Specifically, do the following:
 3. Make your changes
 4. Add or update tests where appropriate
 5. Ensure the code runs and passes checks
-6. Commit with clear messages following the conventional commits standard
+6. Commit focused changes and clean up your history following the commit conventions below
 7. Push to your fork and open a Pull Request (PR)
 
 ## Pull Request Guidelines
@@ -31,6 +31,18 @@ When submitting a PR:
 - Be responsive to review feedback
 
 PRs that are too large or unclear may take longer to review or be declined.
+
+## Git Commit Conventions
+
+- Follow the [Conventional Commits standard](https://www.conventionalcommits.org/en/v1.0.0/).
+- Keep history linear: use rebasing to update and integrate branches. Merge commits are not allowed;
+  use the rebase-and-merge option when integrating a PR.
+- Before opening a PR, fold corrections into the commits they belong to. Use `git commit --amend` for
+  the latest commit, or `git commit --fixup=<commit>` followed by `git rebase -i --autosquash <base>`
+  for an earlier commit. Replace `<base>` with the branch or commit your work builds on, and resolve
+  all fixup commits before requesting review.
+- Keep the number of commits per PR as small as practical. Each commit should represent one logical
+  change with a minimal, focused diff. Put unrelated work in separate PRs.
 
 ## Code Style
 
