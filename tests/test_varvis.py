@@ -70,6 +70,10 @@ from varvis_connector.models import (
 )
 
 
+# retain multiple genes and coordinates while keeping live SNV responses small
+PLAYGROUND_SNV_REGIONS = ["chr1:10000000-12000000"]
+
+
 class PersonUpdateDataFactory(ModelFactory):
     __model__ = PersonUpdateData
 
@@ -119,11 +123,11 @@ def varvis(varvis_init_data):
 
 @pytest.fixture(scope="module", params=[48, 39], ids=["analysis-48", "analysis-39"])
 def playground_snv_analysis(varvis_init_data, request):
-    """Share a live client and eager reference payload for each playground SNV analysis."""
+    """Share a live client and region-limited reference payload for each SNV analysis."""
     # reuse one authenticated session and one reference fetch across the parameter matrix
     client = _get_varvis_instance(varvis_init_data)
     try:
-        reference = client.get_snv_annotations(request.param)
+        reference = client.get_snv_annotations(request.param, regions=PLAYGROUND_SNV_REGIONS)
         assert reference.data
         assert reference.header
         yield request.param, client, reference
@@ -392,11 +396,13 @@ def test_not_logged_in(monkeypatch_clean_env):
     ],
 )
 def test_get_snv_annotations(varvis, analysis_id, expect_error):
+    """Retrieve region-limited live annotations and reject an unknown analysis."""
+    # use the same small region for successful and invalid-analysis requests
     if expect_error:
         with pytest.raises(VarvisError, match=expect_error):
-            varvis.get_snv_annotations(analysis_id)
+            varvis.get_snv_annotations(analysis_id, regions=PLAYGROUND_SNV_REGIONS)
     else:
-        res = varvis.get_snv_annotations(analysis_id)
+        res = varvis.get_snv_annotations(analysis_id, regions=PLAYGROUND_SNV_REGIONS)
         assert isinstance(res, SnvAnnotationData)
         assert res.data
         assert res.header
@@ -407,7 +413,7 @@ def test_get_snv_annotation_header(playground_snv_analysis):
     """Read the live annotation header and compare every column with eager retrieval."""
     # a separate streaming request must preserve header ordering and all model fields
     analysis_id, client, reference = playground_snv_analysis
-    header = client.get_snv_annotation_header(analysis_id)
+    header = client.get_snv_annotation_header(analysis_id, regions=PLAYGROUND_SNV_REGIONS)
     assert header
     assert all(isinstance(item, SnvAnnotationHeaderItem) for item in header)
     assert header == reference.header
@@ -475,6 +481,7 @@ def test_iter_snv_annotations(
     # missing headers must be rejected when dictionaries or filters cannot discover them without buffering
     rows = client.iter_snv_annotations(
         analysis_id,
+        regions=PLAYGROUND_SNV_REGIONS,
         as_dict=as_dict,
         header=header,
         target_genes=[gene.lower()] if use_gene else None,
@@ -504,7 +511,7 @@ def test_iter_snv_annotations_header_names(playground_snv_analysis, as_dict):
     analysis_id, client, reference = playground_snv_analysis
     keys = [item.id for item in reference.header]
     expected = [dict(zip(keys, row, strict=True)) for row in reference.data] if as_dict else reference.data
-    rows = client.iter_snv_annotations(analysis_id, as_dict=as_dict, header=keys)
+    rows = client.iter_snv_annotations(analysis_id, regions=PLAYGROUND_SNV_REGIONS, as_dict=as_dict, header=keys)
     assert isinstance(rows, Generator)
     with closing(rows):
         assert list(rows) == expected
@@ -515,7 +522,9 @@ def test_iter_snv_annotations_empty_filters(playground_snv_analysis, empty_filte
     """Treat empty filter collections as an unfiltered direct stream."""
     # empty filters must not require a header, buffering, or temporary storage
     analysis_id, client, reference = playground_snv_analysis
-    rows = client.iter_snv_annotations(analysis_id, target_genes=empty_filters, target_coordinates=empty_filters)
+    rows = client.iter_snv_annotations(
+        analysis_id, regions=PLAYGROUND_SNV_REGIONS, target_genes=empty_filters, target_coordinates=empty_filters
+    )
     assert isinstance(rows, Generator)
     with closing(rows):
         assert list(rows) == reference.data
@@ -535,7 +544,11 @@ def test_iter_snv_annotations_no_matching_filters(playground_snv_analysis, targe
     # unmatched filters are a successful result rather than an API or parsing error
     analysis_id, client, reference = playground_snv_analysis
     rows = client.iter_snv_annotations(
-        analysis_id, header=reference.header, target_genes=target_genes, target_coordinates=target_coordinates
+        analysis_id,
+        regions=PLAYGROUND_SNV_REGIONS,
+        header=reference.header,
+        target_genes=target_genes,
+        target_coordinates=target_coordinates,
     )
     assert isinstance(rows, Generator)
     with closing(rows):
@@ -568,7 +581,11 @@ def test_iter_snv_annotations_filters_combine_with_and(playground_snv_analysis):
 
     # an OR implementation would incorrectly return matches from either target
     rows = client.iter_snv_annotations(
-        analysis_id, header=reference.header, target_genes={gene}, target_coordinates={(chromosome, position)}
+        analysis_id,
+        regions=PLAYGROUND_SNV_REGIONS,
+        header=reference.header,
+        target_genes={gene},
+        target_coordinates={(chromosome, position)},
     )
     assert isinstance(rows, Generator)
     with closing(rows):
@@ -585,7 +602,18 @@ def test_iter_snv_annotations_multiple_filter_targets(playground_snv_analysis, f
     gene_index, chr_index, pos_index = (keys.index(key) for key in ("Gene", "Chr", "Pos"))
     dictionary = reference.header[gene_index].dataDictionary
     assert dictionary is not None
-    chosen = [reference.data[0], reference.data[-1]]
+    first = reference.data[0]
+    # select a genuinely different target for the collection being tested
+    other = next(
+        row
+        for row in reversed(reference.data)
+        if (
+            row[gene_index][0] != first[gene_index][0]
+            if filter_kind == "genes"
+            else (row[chr_index][0], row[pos_index][0]) != (first[chr_index][0], first[pos_index][0])
+        )
+    )
+    chosen = [first, other]
     genes = {dictionary[str(row[gene_index][0])] for row in chosen}
     gene_ids = {str(key) for key, symbol in dictionary.items() if symbol in genes}
     coordinates = {(str(row[chr_index][0]), int(row[pos_index][0])) for row in chosen}
@@ -602,6 +630,7 @@ def test_iter_snv_annotations_multiple_filter_targets(playground_snv_analysis, f
     # collection types affect neither matching nor original row contents
     rows = client.iter_snv_annotations(
         analysis_id,
+        regions=PLAYGROUND_SNV_REGIONS,
         header=reference.header,
         target_genes=collection_type(genes) if filter_kind == "genes" else None,
         target_coordinates=collection_type(coordinates) if filter_kind == "coordinates" else None,

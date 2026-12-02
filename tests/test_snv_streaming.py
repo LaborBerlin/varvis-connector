@@ -453,15 +453,19 @@ def test_client_iter_snv_annotations_header_callback(varvis_mockapi_with_login):
     assert received_header[0].id == "ID"
 
 
-def test_client_get_snv_annotation_header(varvis_mockapi_with_login):
-    """Test client.get_snv_annotation_header parsing only header metadata."""
+@pytest.mark.parametrize("regions", [None, ["chr1:1-2", "2:3-4"]])
+def test_client_get_snv_annotation_header(varvis_mockapi_with_login, regions):
+    """Parse header metadata and forward optional regions to limit preceding rows."""
+    # match the full query so dropping a requested region fails the test
     url = f"{MOCK_URL}api/analysis/123/annotations"
-    varvis_mockapi_with_login.get(url, json=SAMPLE_STREAMING_PAYLOAD)
+    if regions:
+        url += "?" + "&".join(f"region={region}" for region in regions)
+    varvis_mockapi_with_login.get(url, json=SAMPLE_STREAMING_PAYLOAD, complete_qs=True)
 
     client = VarvisClient(MOCK_URL, "mockuser", "mockpw")
     client.login()
 
-    header = client.get_snv_annotation_header(123)
+    header = client.get_snv_annotation_header(123, regions=regions)
     assert len(header) == 7
     assert header[0].id == "ID"
     assert header[5].id == "Gene"

@@ -707,7 +707,12 @@ The repository has a strong test surface.
   Client public API behavior. Live SNV streaming and header tests use playground analyses 48
   and 39 with credentials from `VARVIS_TEST_PLAYGROUND_URL`, `VARVIS_TEST_PLAYGROUND_USER`,
   and `VARVIS_TEST_PLAYGROUND_PASSWORD`. A module-scoped fixture shares one authenticated
-  client and eager reference payload per analysis. Eight representative streaming cases per
+  client and eager reference payload per analysis. Live SNV requests use the server-side region
+  `chr1:10000000-12000000` for both eager reference and streaming requests, retaining seven
+  genes and multiple disjoint coordinates in about 141–147 rows.
+  Header inspection accepts optional `regions` to avoid transferring all preceding rows;
+  its live tests use the same region and compare the complete filtered header.
+  Eight representative streaming cases per
   analysis cover every listed parameter value: list/dictionary output, absent/model/dictionary
   headers, gene/coordinate/combined filters, 1 KiB and 64 KiB chunks, buffering, temporary-file
   caching, and invalid parameter combinations. Additional
