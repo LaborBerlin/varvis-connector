@@ -66,7 +66,7 @@ update_actions:
 
 # run GHA workflows linter and check that actions are correctly pinned
 check_actions:
-	npx --yes @kjanat/actionlint@v1.17.0
+	npx --yes @kjanat/actionlint@v1.17.1
 	pinact run --check
 
 # fold the readme to 120 chars line length max.

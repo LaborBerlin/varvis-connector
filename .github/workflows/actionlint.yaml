@@ -14,7 +14,7 @@ on:
         description: "Version tag to use for @kjanat/actionlint"
         required: false
         type: string
-        default: v1.17.0 # if changed, don't forget to change the default tag in the "gh release download" command below, too
+        default: v1.17.1 # if changed, don't forget to change the default tag in the "gh release download" command below, too
 
 jobs:
   actionlint:
@@ -33,5 +33,5 @@ jobs:
             X86) asset_arch=386 ;;
             *) echo "Unsupported runner architecture: ${RUNNER_ARCH}" >&2; exit 1 ;;
           esac
-          gh release download "${{ inputs.actionlint_tag || 'v1.17.0' }}" --pattern "actionlint_*_${RUNNER_OS,,}_${asset_arch}.tar.gz" --output - | tar -xzf - actionlint
+          gh release download "${{ inputs.actionlint_tag || 'v1.17.1' }}" --pattern "actionlint_*_${RUNNER_OS,,}_${asset_arch}.tar.gz" --output - | tar -xzf - actionlint
           ./actionlint -color
