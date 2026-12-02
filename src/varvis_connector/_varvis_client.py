@@ -33,7 +33,7 @@ from collections.abc import Collection, Iterator, Sequence
 
 import requests
 from pydantic import BaseModel, TypeAdapter, ValidationError
-from requests import Response, Session
+from requests import HTTPError, Response, Session
 from requests.adapters import HTTPAdapter
 from tqdm import tqdm
 from urllib3.util.retry import Retry
@@ -508,14 +508,26 @@ class VarvisClient:
                 }
 
                 self.logger.debug("Acquiring login session")
-                login_resp = self._send_request(
-                    "POST",
-                    "login",
-                    allow_retries=False,
-                    raise_for_status=raise_for_status,
-                    cookies=initial_cookies,
-                    data=login_data,
-                )
+                try:
+                    login_resp = self._send_request(
+                        "POST",
+                        "login",
+                        allow_retries=False,
+                        cookies=initial_cookies,
+                        data=login_data,
+                    )
+                except HTTPError as exc:
+                    if exc.response.status_code == 403:
+                        if raise_for_status:
+                            raise VarvisError("Login failed (request returned HTTP 403 error)")
+                        else:
+                            self.logger.error("Login failed (request returned HTTP 403 error)")
+                            return False
+                    if raise_for_status:
+                        raise exc
+                    else:
+                        self.logger.exception("Login request failed")
+                        return False
 
                 # get the session cookie and CSRF code that can be used for the rest of the session
                 loggedin_cookies = login_resp.cookies
