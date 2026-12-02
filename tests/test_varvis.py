@@ -117,7 +117,7 @@ def varvis(varvis_init_data):
     v.logout()
 
 
-@pytest.fixture(scope="module", params=[7, 61], ids=["analysis-7", "analysis-61"])
+@pytest.fixture(scope="module", params=[48, 39], ids=["analysis-48", "analysis-39"])
 def playground_snv_analysis(varvis_init_data, request):
     """Share a live client and eager reference payload for each playground SNV analysis."""
     # reuse one authenticated session and one reference fetch across the parameter matrix
@@ -386,8 +386,8 @@ def test_not_logged_in(monkeypatch_clean_env):
 @pytest.mark.parametrize(
     "analysis_id, expect_error",
     [
-        (7, None),
-        (61, None),
+        (48, None),
+        (39, None),
         (0, "Analysis not found for the given ID"),
     ],
 )
@@ -543,8 +543,8 @@ def test_iter_snv_annotations_no_matching_filters(playground_snv_analysis, targe
 
 
 def test_iter_snv_annotations_filters_combine_with_and(playground_snv_analysis):
-    """Require both filters even when each separately matches real playground rows."""
-    # choose a gene from the first variant and a coordinate belonging to a different gene
+    """Require both filters using disjoint targets even when variants have one row per gene."""
+    # choose a gene from the first variant
     analysis_id, client, reference = playground_snv_analysis
     keys = [item.id for item in reference.header]
     gene_index, chr_index, pos_index = (keys.index(key) for key in ("Gene", "Chr", "Pos"))
@@ -552,7 +552,13 @@ def test_iter_snv_annotations_filters_combine_with_and(playground_snv_analysis):
     dictionary = reference.header[gene_index].dataDictionary
     assert dictionary is not None
     gene = dictionary[str(first_id)]
-    other = next(row for row in reference.data if first_id not in row[gene_index])
+    # exclude every coordinate annotated with the selected gene across all rows
+    gene_coordinates = {
+        (str(row[chr_index][0]), int(row[pos_index][0])) for row in reference.data if first_id in row[gene_index]
+    }
+    other = next(
+        row for row in reference.data if (str(row[chr_index][0]), int(row[pos_index][0])) not in gene_coordinates
+    )
     chromosome, position = str(other[chr_index][0]), int(other[pos_index][0])
     assert all(
         first_id not in row[gene_index]
@@ -608,10 +614,11 @@ def test_iter_snv_annotations_multiple_filter_targets(playground_snv_analysis, f
 @pytest.mark.parametrize(
     "person_lims_id, analysis_ids, virtual_panel_id, expect_error, data_can_be_empty",
     [
-        ("200000000", 43, 1, None, False),
-        ("200000000", 43, None, None, False),
-        ("200000000", [43], 1, None, False),
-        ("200000000", [], 1, None, False),
+        # use a person linked to a CNV analysis with nonempty target results
+        ("barcode05", 87, 1, None, False),
+        ("barcode05", 87, None, None, False),
+        ("barcode05", [87], 1, None, False),
+        ("barcode05", [], 1, None, False),
         (
             "notexistent",
             [1],
@@ -620,7 +627,7 @@ def test_iter_snv_annotations_multiple_filter_targets(playground_snv_analysis, f
             False,
         ),
         (
-            "OCI3-QK333-Zelllinie-dx-twist",
+            "barcode05",
             61,
             1,
             "Analysis ID is not associated with a CNV analysis or is not valid for the specified person LIMS-ID",
@@ -636,6 +643,8 @@ def test_get_cnv_target_results(
     expect_error,
     data_can_be_empty,
 ):
+    """Validate live CNV target results and reject invalid person or analysis inputs."""
+    # distinguish local argument validation from live API success and error responses
     if isinstance(analysis_ids, list) and not analysis_ids:
         with pytest.raises(ValueError, match="must be either an integer a non-empty list of integers"):
             varvis.get_cnv_target_results(person_lims_id, analysis_ids, virtual_panel_id)
@@ -651,8 +660,10 @@ def test_get_cnv_target_results(
             assert res.targetRegionsHeader
 
 
-@pytest.mark.parametrize("person_lims_id", ["200000000", "OCI3-QK333-Zelllinie-dx-twist", "notexistent"])
+@pytest.mark.parametrize("person_lims_id", ["barcode05", "barcode01", "notexistent"])
 def test_get_internal_person_id(varvis, person_lims_id):
+    """Resolve two live testing persons and reject a nonexistent LIMS ID."""
+    # check both successful lookups and the missing-person error
     if person_lims_id == "notexistent":
         with pytest.raises(
             VarvisError,
@@ -679,14 +690,15 @@ def test_get_internal_person_id_quotes_lims_id(varvis_mockapi_with_login):
 @pytest.mark.parametrize(
     "person_id, person_lims_id, analysis_ids, virtual_panel_id, expect_error",
     [
-        (None, None, 13, 1, None),
-        (7, "P1-NA12878", 13, 1, None),
-        (7, None, None, 1, None),
-        (7, None, 13, 1, None),
-        (7, None, 0, 1, "Person or analysis ID not found"),
-        (0, None, 13, 1, "Person or analysis ID not found"),
-        (None, "P1-NA12878", 13, 1, None),
-        (None, "P1-NA12878", 13, None, None),
+        # use barcode05's internal person ID and linked CNV analysis
+        (None, None, 87, 1, None),
+        (18, "barcode05", 87, 1, None),
+        (18, None, None, 1, None),
+        (18, None, 87, 1, None),
+        (18, None, 0, 1, "Person or analysis ID not found"),
+        (0, None, 87, 1, "Person or analysis ID not found"),
+        (None, "barcode05", 87, 1, None),
+        (None, "barcode05", 87, None, None),
     ],
 )
 def test_get_pending_cnv_segments(
@@ -697,6 +709,8 @@ def test_get_pending_cnv_segments(
     virtual_panel_id,
     expect_error,
 ):
+    """Validate pending CNV segments using linked live person and analysis identifiers."""
+    # exercise person lookup, panel selection, and invalid argument combinations
     kwargs = dict(
         person_id=person_id,
         person_lims_id=person_lims_id,
@@ -726,13 +740,14 @@ def test_get_pending_cnv_segments(
 @pytest.mark.parametrize(
     "person_lims_id, expect_error",
     [
-        ("P1-NA12878", None),
-        ("OCI3-QK333-Zelllinie-dx-twist", None),
-        ("P18-NA12878", None),
+        ("barcode05", None),
+        ("barcode01", None),
+        ("barcode02", None),
         ("notexistent", "Person with given LIMS-ID was not found"),
     ],
 )
 def test_get_qc_case_metrics(varvis, person_lims_id, expect_error):
+    """Retrieve QC metrics for current testing persons and reject a missing person."""
     if expect_error:
         with pytest.raises(VarvisError, match=expect_error):
             varvis.get_qc_case_metrics(person_lims_id)
@@ -745,14 +760,15 @@ def test_get_qc_case_metrics(varvis, person_lims_id, expect_error):
 @pytest.mark.parametrize(
     "person_lims_id, virtual_panel_id, expect_error",
     [
-        ("P1-NA12878", None, None),
-        ("P1-NA12878", 1, None),
-        ("P1-NA12878", 2, None),
+        ("barcode05", None, None),
+        ("barcode05", 1, None),
+        ("barcode05", 2, None),
         ("notexistent", 2, "Person with given LIMS-ID was not found"),
-        ("OCI3-QK333-Zelllinie-dx-twist", 1, None),
+        ("barcode01", 1, None),
     ],
 )
 def test_get_coverage_data(varvis, person_lims_id, virtual_panel_id, expect_error):
+    """Retrieve nonempty coverage for current testing persons and panel selections."""
     if expect_error:
         with pytest.raises(VarvisError, match=expect_error):
             varvis.get_coverage_data(person_lims_id, virtual_panel_id=virtual_panel_id)
@@ -769,10 +785,11 @@ def test_get_coverage_data(varvis, person_lims_id, virtual_panel_id, expect_erro
         (None, False),
         ([], False),
         ([1], True),
-        ([2, 3, 4], False),
+        ([39, 48, 87], False),
     ],
 )
 def test_get_analyses(varvis, analysis_ids, expect_empty_result):
+    """List available analyses and filter by existing or nonexistent analysis IDs."""
     res = varvis.get_analyses(analysis_ids)
     assert isinstance(res, list)
     if expect_empty_result:
@@ -787,12 +804,13 @@ def test_get_analyses(varvis, analysis_ids, expect_empty_result):
 @pytest.mark.parametrize(
     "person_lims_id, expect_error",
     [
-        ("P1-NA12878", None),
-        ("200000000", None),
+        ("barcode05", None),
+        ("barcode01", None),
         ("nonexistent", "Person with given LIMS-ID was not found"),
     ],
 )
 def test_get_person(varvis, person_lims_id, expect_error):
+    """Retrieve current testing persons and reject a nonexistent LIMS ID."""
     if expect_error:
         with pytest.raises(VarvisError, match=expect_error):
             varvis.get_person(person_lims_id)
@@ -902,13 +920,14 @@ def test_create_or_update_person(varvis, data_as_dict, simulate_validation_error
 
 
 def test_get_report_info_for_persons(varvis):
+    """List report information including known persons in the live testing instance."""
     res = varvis.get_report_info_for_persons()
     assert isinstance(res, list)
     assert len(res) > 0
     assert all(isinstance(item, PersonReportItem) for item in res)
 
     # expect some known person LIMS-IDs
-    expected_person_ids = {"P1-NA12878", "OCI3-QK333-Zelllinie-dx-twist"}
+    expected_person_ids = {"barcode05", "barcode01"}
     person_ids = {item.limsId for item in res}
     assert expected_person_ids <= person_ids
 
@@ -916,11 +935,12 @@ def test_get_report_info_for_persons(varvis):
 @pytest.mark.parametrize(
     "person_lims_id, expect_error",
     [
-        ("P1-NA12878", None),
+        ("barcode05", None),
         ("nonexistent", "Person with given LIMS-ID was not found"),
     ],
 )
 def test_get_person_analyses(varvis, person_lims_id, expect_error):
+    """Retrieve analyses linked to a current testing person and reject a missing person."""
     if expect_error:
         with pytest.raises(VarvisError, match=expect_error):
             varvis.get_person_analyses(person_lims_id)
@@ -936,20 +956,21 @@ def test_get_person_analyses(varvis, person_lims_id, expect_error):
 @pytest.mark.parametrize(
     "person_lims_id, draft, inactive, expect_error",
     [
-        # note: at the moment, only tests with the LB varvis instance are implemented, since the playground always responds with an HTTP 500 error
-        ("P2-NA12878", False, False, None),
+        # the live testing persons have draft reports but no submitted reports
+        ("barcode05", True, False, None),
         (
             "notexistent",
             False,
             False,
             "Person with given LIMS-ID was not found or no report exists for the given criteria",
         ),
-        ("P2-NA12878", False, True, None),
-        ("P2-NA12878", True, False, None),
+        ("barcode05", True, True, None),
+        ("barcode01", True, False, None),
     ],
     ids=["std-ok", "not-existent", "inactive", "draft"],
 )
 def test_get_case_report(varvis, person_lims_id, draft, inactive, expect_error):
+    """Retrieve available draft reports with active or all items and reject a missing person."""
     if expect_error:
         with pytest.raises(VarvisError, match=expect_error):
             varvis.get_case_report(person_lims_id, draft=draft, inactive=inactive)
@@ -994,10 +1015,10 @@ def test_get_case_report(varvis, person_lims_id, draft, inactive, expect_error):
 @pytest.mark.parametrize(
     "filename, expect_empty, expect_error",
     [
-        ("NA12878", False, None),
-        ("Kasumi1-QK318-Zelllinie-dx-twist_S44-ready", False, None),
-        ([" NA12878  ", "unlinked3"], False, None),
-        (["NA12878", "foobar-non-existing"], True, None),
+        ("barcode05", False, None),
+        ("barcode01", False, None),
+        ([" barcode  ", "05"], False, None),
+        (["barcode05", "foobar-non-existing"], True, None),
         (
             [],
             None,
@@ -1016,6 +1037,7 @@ def test_get_case_report(varvis, person_lims_id, draft, inactive, expect_error):
     ],
 )
 def test_find_analyses_by_filename(varvis, filename, expect_empty, expect_error):
+    """Find current testing input filenames using scalar or combined substring filters."""
     if expect_error:
         with pytest.raises(ValueError, match=expect_error):
             varvis.find_analyses_by_filename(filename)
@@ -1098,6 +1120,7 @@ def test_get_all_genes(varvis):
     ],
 )
 def test_create_or_update_virtual_panel(varvis, data_as_dict, simulate_validation_error):
+    """Create and update isolated virtual panels using existing genes and a testing person."""
     if data_as_dict:
         # check validation
         with pytest.raises(
@@ -1119,7 +1142,7 @@ def test_create_or_update_virtual_panel(varvis, data_as_dict, simulate_validatio
     name = "lbrbln-test-" + str(uuid.uuid4())
 
     # create a model without ID -> will create a VP
-    model = VirtualPanelUpdateData(name=name, active=True, geneIds=[24309, 50200], description="An automated test.")
+    model = VirtualPanelUpdateData(name=name, active=True, geneIds=[20, 5063], description="An automated test.")
     if data_as_dict:
         data = model.model_dump()
     else:
@@ -1138,7 +1161,7 @@ def test_create_or_update_virtual_panel(varvis, data_as_dict, simulate_validatio
 
     # update existing VP
     model.id = vp_id
-    model.personId = 7  # this person exists
+    model.personId = 18  # barcode05 exists in the live testing instance
 
     if data_as_dict:
         data = model.model_dump()
@@ -1163,12 +1186,13 @@ def test_create_or_update_virtual_panel(varvis, data_as_dict, simulate_validatio
 @pytest.mark.parametrize(
     "analysis_id, expect_error",
     [
-        (2, None),
-        (61, None),
+        (48, None),
+        (39, None),
         (0, "Analysis with given ID was not found"),
     ],
 )
 def test_get_file_download_links(varvis, analysis_id, expect_error):
+    """Retrieve available files for current SNV analyses and reject an unknown analysis."""
     if expect_error is None:
         res = varvis.get_file_download_links(analysis_id)
         assert isinstance(res, AnalysisFileDownloadLinks)

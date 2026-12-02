@@ -17,6 +17,7 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 from typing import Any
 import pytest
 from pydantic import ValidationError
+from polyfactory.factories.pydantic_factory import ModelFactory
 
 from varvis_connector.models import (
     CaseReport,
@@ -24,8 +25,32 @@ from varvis_connector.models import (
     CaseReportMethodsItem,
     CaseReportPersonItem,
     CaseReportVirtualPanelItem,
+    PendingCnvDataItem,
 )
 from varvis_connector._varvis_client import _parse_response_for_model
+
+
+@pytest.mark.parametrize(
+    "identifiers, expected_id",
+    [
+        ({"cnvId": 123}, 123),
+        ({"pendingCnvId": 456}, 456),
+        ({"cnvId": 123, "pendingCnvId": 456}, 123),
+    ],
+)
+def test_pending_cnv_identifier_aliases(identifiers, expected_id):
+    """Accept current and legacy CNV IDs with current-key precedence and stable serialization."""
+    # generate a complete valid row with the requested wire identifier keys
+    payload = ModelFactory.create_factory(PendingCnvDataItem).build().model_dump()
+    payload.pop("pendingCnvId")
+    payload.update(identifiers)
+
+    # preserve the public identifier and serialized field for both API versions
+    parsed = PendingCnvDataItem.model_validate(payload)
+    assert parsed.pendingCnvId == expected_id
+    serialized = parsed.model_dump(by_alias=True)
+    assert serialized["pendingCnvId"] == expected_id
+    assert "cnvId" not in serialized
 
 
 @pytest.mark.parametrize("input_key", ["type", "analysisType"])

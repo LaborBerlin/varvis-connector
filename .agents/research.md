@@ -703,8 +703,8 @@ The repository has a strong test surface.
 ### Test categories
 
 - `tests/test_varvis.py`
-  Client public API behavior. Live SNV streaming and header tests use playground analyses 7
-  and 61 with credentials from `VARVIS_TEST_PLAYGROUND_URL`, `VARVIS_TEST_PLAYGROUND_USER`,
+  Client public API behavior. Live SNV streaming and header tests use playground analyses 48
+  and 39 with credentials from `VARVIS_TEST_PLAYGROUND_URL`, `VARVIS_TEST_PLAYGROUND_USER`,
   and `VARVIS_TEST_PLAYGROUND_PASSWORD`. A module-scoped fixture shares one authenticated
   client and eager reference payload per analysis. Eight representative streaming cases per
   analysis cover every listed parameter value: list/dictionary output, absent/model/dictionary
@@ -712,6 +712,24 @@ The repository has a strong test surface.
   caching, and invalid parameter combinations. Additional
   cases cover header names, empty filter collections, and filters with no matches. Expected
   matches are derived independently from live gene dictionaries and array-valued coordinates.
+  The combined-filter AND test excludes all coordinates carrying the selected gene before
+  choosing its coordinate target, accounting for variants annotated in separate rows per gene.
+  CNV target-result tests use person LIMS ID `barcode05` and CNV analysis 87 for nonempty
+  results with panel 1 or the session's default panel. Analysis 61 exercises rejection of
+  an analysis that is invalid for that person's CNV results.
+  Internal-person-ID lookup tests resolve `barcode05` and `barcode01` and verify the
+  missing-person error with a nonexistent LIMS ID.
+  Pending-CNV tests use `barcode05`, internal person ID 18, and CNV analysis 87.
+  `PendingCnvDataItem` accepts the current API's `cnvId` and legacy `pendingCnvId` row
+  identifiers, preferring `cnvId` when both are present. Its public attribute and serialized
+  field remain `pendingCnvId`. Focused model tests cover both keys, precedence, and serialization.
+  QC tests use `barcode05`, `barcode01`, and `barcode02`; coverage and person lookup tests
+  use `barcode05` and `barcode01`. Analysis-list filters use IDs 39, 48, and 87. Report tests
+  retrieve drafts for `barcode05` and `barcode01`, since these persons have no submitted
+  reports. Input-file searches use `barcode05`, `barcode01`, and combined
+  `barcode`/`05` substrings. File-link tests use SNV analyses 48 and 39; CNV and SV analyses
+  do not support file-link retrieval. Virtual-panel creation tests use gene IDs 20 (`ABCD1`)
+  and 5063 (`ACTA2`) and bind only their generated test panels to internal person ID 18.
 - `tests/test_varvis_internal.py`
   Lower-level retry and forced-logout behavior.
 - `tests/test_cli.py`
