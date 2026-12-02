@@ -175,13 +175,18 @@ class PendingCnvDataItem(BaseModel):
     """
     Pending CNV data item used in ``PendingCnvData`` model.
 
+    Accepts the current API identifier ``cnvId`` and the legacy ``pendingCnvId`` key.
+    The current key takes precedence when both are present. The public attribute and
+    serialized field remain ``pendingCnvId``.
+
     Note that this model was only inferred from sample data retrieved from the varvis playground and as shown in the
     varvis documentation. The varvis documentation does not provide any information about the actual structure of this
     data.
     """
 
     index: bool
-    pendingCnvId: int
+    # accept current and legacy API identifiers while preserving the public field name
+    pendingCnvId: int = Field(validation_alias=AliasChoices("cnvId", "pendingCnvId"))
     detectedSegmentId: int | None = None
     log2Value: float
     refSpread: float
