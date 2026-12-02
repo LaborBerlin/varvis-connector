@@ -106,7 +106,7 @@ def varvis_init_data():
 
     https_proxy = os.getenv("HTTPS_PROXY", None)
     init_data.append(https_proxy)
-    ssl_verify = os.getenv("VARVIS_TEST_SSL_VERIFY", "true").lower() in {"true", "1"}
+    ssl_verify = os.getenv("VARVIS_TEST_SSL_VERIFY", "").lower() in {"", "true", "1"}
     init_data.append(ssl_verify)
 
     return init_data
