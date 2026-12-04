@@ -79,6 +79,7 @@ jobs:
         run: uv sync --locked --all-groups --all-extras
 
       - name: Check varvis login
+        if: vars.SKIP_VARVIS_TESTS != 'true'
         run: |
           uv run varvis_connector --loglevel debug check-login
         env:
@@ -87,7 +88,7 @@ jobs:
           VARVIS_PASSWORD: ${{ secrets.VARVIS_TEST_PLAYGROUND_PASSWORD }}
 
       - name: Run tests via pytest
-        if: github.event_name != 'pull_request' || matrix.python-version != '3.12'
+        if: vars.SKIP_VARVIS_TESTS != 'true' && (github.event_name != 'pull_request' || matrix.python-version != '3.12')
         run: |
           uv run pytest -rsfE tests
         env:
@@ -102,7 +103,7 @@ jobs:
     permissions:
       # write permissions are required by the "Commit and push badge" step below
       contents: write
-    if: github.event_name == 'pull_request'
+    if: vars.SKIP_VARVIS_TESTS != 'true' && github.event_name == 'pull_request'
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
